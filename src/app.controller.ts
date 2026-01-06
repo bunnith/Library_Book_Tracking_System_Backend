@@ -1,6 +1,5 @@
-import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Req } from '@nestjs/common';
 import { AppService } from './app.service';
-import { JwtAuthGuard } from './auth/jwt-auth.guard';
 
 // Define the authenticated request type
 interface AuthenticatedRequest extends Request {
@@ -21,7 +20,6 @@ export class AppController {
 }
 
 @Controller('profile')
-@UseGuards(JwtAuthGuard)
 export class ProfileController {
   @Get()
   getProfile(@Req() req: AuthenticatedRequest) {
