@@ -1,7 +1,10 @@
-import { Column, Entity, OneToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, OneToMany, OneToOne, PrimaryGeneratedColumn } from 'typeorm';
 import User from './users.entity';
+import { UserPermission } from '../authentication/entities/user-permission.entity';
 
 @Entity()
+class User {
+  [x: string]: any;
 class Address {
   @PrimaryGeneratedColumn()
   public id: number;
@@ -17,6 +20,9 @@ class Address {
 
   @OneToOne(() => User, (user: User) => user.address)
   public user?: User;
+}
+  @OneToMany(() => UserPermission, (permission) => permission.user)
+  customPermissions: UserPermission[];
 }
 
 export default Address;
