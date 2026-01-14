@@ -38,12 +38,12 @@ import {
 export class BookCategoriesController {
   constructor(private readonly bookCategoriesService: BookCategoriesService) {}
 
-  // Admin only - Create Update & Delete book category
+  // STAFF only - Create Update & Delete book category
   @Post()
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @Roles(Role.STAFF)
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new book category (Admin only)' })
+  @ApiOperation({ summary: 'Create a new book category (STAFF only)' })
   @ApiResponse({ status: 201, description: 'Category created successfully' })
   @ApiResponse({ status: 409, description: 'Category name already exists' })
   @ApiResponse({
@@ -56,9 +56,9 @@ export class BookCategoriesController {
 
   @Patch(':id')
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @Roles(Role.STAFF)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Update a book category (Admin only)' })
+  @ApiOperation({ summary: 'Update a book category (STAFF only)' })
   @ApiParam({ name: 'id', description: 'Category ID', type: 'number' })
   @ApiResponse({ status: 200, description: 'Category updated successfully' })
   @ApiResponse({ status: 404, description: 'Category not found' })
@@ -76,9 +76,9 @@ export class BookCategoriesController {
 
   @Delete(':id')
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @Roles(Role.STAFF)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Delete a book category (Admin only)' })
+  @ApiOperation({ summary: 'Delete a book category (STAFF only)' })
   @ApiParam({ name: 'id', description: 'Category ID', type: 'number' })
   @ApiResponse({ status: 200, description: 'Category deleted successfully' })
   @ApiResponse({ status: 404, description: 'Category not found' })
