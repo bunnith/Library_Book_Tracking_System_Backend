@@ -19,7 +19,9 @@ export class BooksService {
     private readonly categoryRepository: Repository<BookCategory>,
   ) {}
 
-  // Create, Update and Delete book
+  /**
+   * Create, Update and Delete book
+   */
   async create(createBookDto: CreateBookDto) {
     // Validate category exists if provided
     if (createBookDto.category_id) {
@@ -43,19 +45,6 @@ export class BooksService {
       if (existingBook) {
         throw new ConflictException(
           `Book with ISBN ${createBookDto.isbn} already exists`,
-        );
-      }
-    }
-
-    // Check for duplicate barcode if provided
-    if (createBookDto.barcode) {
-      const existingBook = await this.booksRepository.findOne({
-        where: { barcode: createBookDto.barcode },
-      });
-
-      if (existingBook) {
-        throw new ConflictException(
-          `Book with barcode ${createBookDto.barcode} already exists`,
         );
       }
     }
@@ -110,19 +99,6 @@ export class BooksService {
       }
     }
 
-    // Check for duplicate barcode if updating
-    if (updateBookDto.barcode && updateBookDto.barcode !== book.barcode) {
-      const existingBook = await this.booksRepository.findOne({
-        where: { barcode: updateBookDto.barcode },
-      });
-
-      if (existingBook && existingBook.id !== id) {
-        throw new ConflictException(
-          `Book with barcode ${updateBookDto.barcode} already exists`,
-        );
-      }
-    }
-
     await this.booksRepository.update(id, updateBookDto);
 
     const updatedBook = await this.booksRepository.findOne({
@@ -156,7 +132,9 @@ export class BooksService {
     };
   }
 
-  //Get all books
+  /**
+   * Get all books
+   */
   async findAll() {
     const books = await this.booksRepository.find({
       relations: ['category'],
@@ -170,7 +148,9 @@ export class BooksService {
     };
   }
 
-  //Get all books without relations
+  /**
+   * Get all books (simple - without relations)
+   */
   async findAllSimple() {
     const books = await this.booksRepository.find({
       order: { title: 'ASC' },
@@ -183,7 +163,9 @@ export class BooksService {
     };
   }
 
-  //Get a single book by ID
+  /**
+   * Get a single book by ID
+   */
   async findOne(id: number) {
     const book = await this.booksRepository.findOne({
       where: { id },
@@ -200,7 +182,9 @@ export class BooksService {
     };
   }
 
-  //Get books by category
+  /**
+   * Get books by category
+   */
   async findByCategory(categoryId: number) {
     const category = await this.categoryRepository.findOne({
       where: { category_id: categoryId },
@@ -224,7 +208,9 @@ export class BooksService {
     };
   }
 
-  //Search books by title or author
+  /**
+   * Search books by title or author
+   */
   async search(searchTerm: string) {
     const books = await this.booksRepository
       .createQueryBuilder('book')
@@ -236,9 +222,6 @@ export class BooksService {
         searchTerm: `%${searchTerm}%`,
       })
       .orWhere('book.isbn ILIKE :searchTerm', {
-        searchTerm: `%${searchTerm}%`,
-      })
-      .orWhere('book.barcode ILIKE :searchTerm', {
         searchTerm: `%${searchTerm}%`,
       })
       .orderBy('book.title', 'ASC')
@@ -290,7 +273,9 @@ export class BooksService {
     };
   }
 
-  //Get book statistics
+  /**
+   * Get book statistics
+   */
   async getStats() {
     const totalBooks = await this.booksRepository.count();
     const availableBooks = await this.booksRepository.count({

@@ -23,17 +23,17 @@ import { Role } from '../authentication/enums/role.enum';
 export class BooksController {
   constructor(private readonly booksService: BooksService) {}
 
-  // STAFF only - Create, Update & Delete books
+  // Admin only - Create, Update & Delete books
   @Post()
   @UseGuards(RolesGuard)
-  @Roles(Role.STAFF)
+  @Roles(Role.ADMIN)
   create(@Body() createBookDto: CreateBookDto) {
     return this.booksService.create(createBookDto);
   }
 
   @Patch(':id')
   @UseGuards(RolesGuard)
-  @Roles(Role.STAFF)
+  @Roles(Role.ADMIN)
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateBookDto: UpdateBookDto,
@@ -43,7 +43,7 @@ export class BooksController {
 
   @Delete(':id')
   @UseGuards(RolesGuard)
-  @Roles(Role.STAFF)
+  @Roles(Role.ADMIN)
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.booksService.remove(id);
   }

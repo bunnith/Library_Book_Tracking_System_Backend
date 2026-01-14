@@ -23,9 +23,6 @@ export class Book {
   @Column({ type: 'numeric', nullable: true })
   public isbn: string;
 
-  @Column({ type: 'varchar', length: 255, nullable: true, unique: true })
-  public barcode: string;
-
   @Column({ type: 'varchar', length: 255, nullable: true })
   public shelf: string;
 

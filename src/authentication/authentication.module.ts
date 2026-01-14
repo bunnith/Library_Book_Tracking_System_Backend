@@ -13,17 +13,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import User from 'src/users/users.entity';
 import PasswordResetOtp from './entities/passwordReset.entity';
 import { EmailModule } from '../email/email.module';
-import { UserPermission } from './entities/user-permission.entity';
-import { PermissionsService } from './permissions.service';
-import { PermissionsController } from './permissions.controller';
-import { PermissionsGuard } from './guards/permissions.guard';
 
 @Module({
   imports: [
     UsersModule,
     PassportModule,
     ConfigModule,
-    TypeOrmModule.forFeature([User, PasswordResetOtp, UserPermission]),
+    TypeOrmModule.forFeature([User, PasswordResetOtp]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -50,12 +46,10 @@ import { PermissionsGuard } from './guards/permissions.guard';
     LocalStrategy,
     JwtStrategy,
     JwtRefreshTokenStrategy,
-    PermissionsService,
-    PermissionsGuard,
     // TwoFactorAuthenticationService,
     // JwtTwoFactorStrategy,
   ],
-  controllers: [AuthenticationController, PermissionsController],
-  exports: [AuthenticationService, PermissionsService, PermissionsGuard],
+  controllers: [AuthenticationController],
+  exports: [AuthenticationService],
 })
 export class AuthenticationModule {}

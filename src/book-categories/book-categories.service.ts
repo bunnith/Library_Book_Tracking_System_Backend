@@ -46,6 +46,7 @@ export class BookCategoriesService {
   }
 
   // Get all book categories
+
   async findAll() {
     const categories = await this.bookCategoryRepository.find({
       relations: ['books'],
@@ -59,7 +60,9 @@ export class BookCategoriesService {
     };
   }
 
-  //Get all categories without relations
+  /**
+   * Get all categories without relations (lightweight)
+   */
   async findAllSimple() {
     const categories = await this.bookCategoryRepository.find({
       order: { categoryname: 'ASC' },
@@ -72,7 +75,9 @@ export class BookCategoriesService {
     };
   }
 
-  //Get a single book category by ID
+  /**
+   * Get a single book category by ID
+   */
   async findOne(id: number) {
     const category = await this.bookCategoryRepository.findOne({
       where: { category_id: id },
@@ -89,7 +94,9 @@ export class BookCategoriesService {
     };
   }
 
-  //Get category by name
+  /**
+   * Get category by name
+   */
   async findByName(name: string) {
     const category = await this.bookCategoryRepository.findOne({
       where: { categoryname: name },
@@ -106,7 +113,9 @@ export class BookCategoriesService {
     };
   }
 
-  //Update a book category
+  /**
+   * Update a book category
+   */
   async update(id: number, updateBookCategoryDto: UpdateBookCategoryDto) {
     // Check if category exists
     const category = await this.bookCategoryRepository.findOne({
@@ -161,7 +170,9 @@ export class BookCategoriesService {
     };
   }
 
-  //Delete a book category
+  /**
+   * Delete a book category
+   */
   async remove(id: number) {
     // Check if category exists
     const category = await this.bookCategoryRepository.findOne({
@@ -173,7 +184,9 @@ export class BookCategoriesService {
       throw new NotFoundException(`Book category with ID ${id} not found`);
     }
 
-    //Check if category has books
+    /** 
+    / Check if category has books
+    */
     if (category.books && category.books.length > 0) {
       throw new ConflictException(
         `Cannot delete category "${category.categoryname}" because it has ${category.books.length} book(s) associated with it`,
@@ -192,7 +205,9 @@ export class BookCategoriesService {
     };
   }
 
-  //Get category statistics
+  /**
+   * Get category statistics
+   */
   async getStats() {
     const categories = await this.bookCategoryRepository.find({
       relations: ['books'],
@@ -216,7 +231,9 @@ export class BookCategoriesService {
     };
   }
 
-  // Search categories by name
+  /**
+   * Search categories by name
+   */
   async search(searchTerm: string) {
     const categories = await this.bookCategoryRepository
       .createQueryBuilder('category')
