@@ -1,3 +1,4 @@
+// src/app.module.ts
 import { Module } from '@nestjs/common';
 import { AppController, ProfileController } from './app.controller';
 import { AppService } from './app.service';
@@ -6,14 +7,16 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UsersModule } from './users/users.module';
 import { AuthenticationModule } from './authentication/authentication.module';
 import * as Joi from '@hapi/joi';
-// import { join } from 'path';
 import { DatabaseModule } from './database/database.module';
 import { EmailConfirmationModule } from './emailConfirmation/emailConfirmation.module';
-// import LogsMiddleware from './utils/logs.middleware';
 import { BullModule } from '@nestjs/bull';
 import { DatabaseFilesModule } from './databaseFiles/databaseFiles.module';
 import { BookCategoriesModule } from './book-categories/book-categories.module';
 import { BooksModule } from './books/books.module';
+import { ShelfModule } from './shelf/shelf.module';
+import { ReadingTablesModule } from './reading-tables/reading-tables.module';
+import { BookCopiesModule } from './book-copies/book-copies.module';
+import { BorrowingsModule } from './borrowings/borrowings.module';
 
 @Module({
   imports: [
@@ -77,6 +80,10 @@ import { BooksModule } from './books/books.module';
     DatabaseFilesModule,
     BookCategoriesModule,
     BooksModule,
+    ShelfModule,
+    ReadingTablesModule,
+    BookCopiesModule,
+    BorrowingsModule,
   ],
   controllers: [AppController, ProfileController],
   providers: [AppService],

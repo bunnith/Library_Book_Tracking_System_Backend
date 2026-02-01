@@ -1,46 +1,47 @@
-// import { Role } from '../enums/role.enum';
-// import { Permission } from '../enums/permission.enum';
+export const ROLE_PERMISSIONS: Record<string, string[]> = {
+  ADMIN: [
+    'USERS_VIEW',
+    'USERS_CREATE',
+    'USERS_UPDATE',
+    'USERS_DELETE',
+    'BOOKS_VIEW',
+    'BOOKS_CREATE',
+    'BOOKS_UPDATE',
+    'BOOKS_DELETE',
+    'CATEGORIES_VIEW',
+    'CATEGORIES_CREATE',
+    'CATEGORIES_UPDATE',
+    'CATEGORIES_DELETE',
+    'BORROWINGS_VIEW_ALL',
+    'BORROWINGS_CREATE',
+    'BORROWINGS_APPROVE',
+    'BORROWINGS_RETURN',
+    'REPORTS_VIEW',
+    'REPORTS_EXPORT',
+  ],
 
-// export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-//   [Role.ADMIN]: [
-//     // Admins get ALL permissions
-//     ...Object.values(Permission),
-//   ],
+  STAFF: [
+    'USERS_VIEW',
+    'BOOKS_VIEW',
+    'BOOKS_CREATE',
+    'BOOKS_UPDATE',
+    'BOOKS_DELETE',
+    'CATEGORIES_VIEW',
+    'CATEGORIES_CREATE',
+    'CATEGORIES_UPDATE',
+    'CATEGORIES_DELETE',
+    'BORROWINGS_VIEW_ALL',
+    'BORROWINGS_CREATE',
+    'BORROWINGS_APPROVE',
+    'BORROWINGS_RETURN',
+    'REPORTS_VIEW',
+    'REPORTS_EXPORT',
+  ],
 
-//   [Role.STAFF]: [
-//     // User Management (limited)
-//     Permission.USERS_VIEW,
-
-//     // Full Book Management
-//     Permission.BOOKS_VIEW,
-//     Permission.BOOKS_CREATE,
-//     Permission.BOOKS_UPDATE,
-//     Permission.BOOKS_DELETE,
-
-//     // Full Category Management
-//     Permission.CATEGORIES_VIEW,
-//     Permission.CATEGORIES_CREATE,
-//     Permission.CATEGORIES_UPDATE,
-//     Permission.CATEGORIES_DELETE,
-
-//     // Borrowing Management
-//     Permission.BORROWINGS_VIEW_ALL,
-//     Permission.BORROWINGS_CREATE,
-//     Permission.BORROWINGS_APPROVE,
-//     Permission.BORROWINGS_RETURN,
-
-//     // Reports
-//     Permission.REPORTS_VIEW,
-//     Permission.REPORTS_EXPORT,
-//   ],
-
-//   [Role.USER]: [
-//     // Basic view permissions
-//     Permission.BOOKS_VIEW,
-//     Permission.CATEGORIES_VIEW,
-
-//     // Own borrowings only
-//     Permission.BORROWINGS_VIEW_OWN,
-//     Permission.BORROWINGS_CREATE,
-//   ],
-// };
+  USER: [
+    'BOOKS_VIEW',
+    'CATEGORIES_VIEW',
+    'BORROWINGS_VIEW_OWN',
+    'BORROWINGS_CREATE',
+  ],
+};

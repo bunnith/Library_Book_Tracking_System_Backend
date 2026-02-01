@@ -1,34 +1,28 @@
-// import {
-//   Entity,
-//   PrimaryGeneratedColumn,
-//   Column,
-//   ManyToOne,
-//   JoinColumn,
-//   CreateDateColumn,
-// } from 'typeorm';
-// import User from '../../users/users.entity';
-// // import { Permission } from '../enums/permission.enum';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+} from 'typeorm';
+import User from '../../users/users.entity';
 
-// @Entity('user_permissions')
-// export class UserPermission {
-//   @PrimaryGeneratedColumn()
-//   id: number;
+@Entity('user_permissions')
+export class UserPermission {
+  @PrimaryGeneratedColumn()
+  id: number;
 
-//   @Column()
-//   userId: number;
+  @Column()
+  userId: string;
 
-//   @ManyToOne(() => User, { onDelete: 'CASCADE' })
-//   @JoinColumn({ name: 'userId' })
-//   user: User;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'userId' })
+  user: User;
 
-//   @Column({
-//     type: 'enum',
-//     // enum: Permission,
-//   })
-//   // permission: Permission;
-//   @Column({ default: true })
-//   isGranted: boolean; // true = granted, false = explicitly denied
+  @Column({ default: true })
+  isGranted: boolean;
 
-//   @CreateDateColumn()
-//   createdAt: Date;
-// }
+  @CreateDateColumn()
+  createdAt: Date;
+}
