@@ -29,6 +29,13 @@ class LocalFilesService {
     }
     return file;
   }
+
+  async deleteLocalFile(fileId: number) {
+    const result = await this.localFilesRepository.delete(fileId);
+    if (!result.affected) {
+      throw new NotFoundException();
+    }
+  }
 }
 
 export default LocalFilesService;

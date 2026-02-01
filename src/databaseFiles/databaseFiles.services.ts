@@ -15,7 +15,7 @@ class DatabaseFilesService {
     filename: string,
     queryRunner: QueryRunner,
   ) {
-    const newFile = await queryRunner.manager.create(DatabaseFile, {
+    const newFile = queryRunner.manager.create(DatabaseFile, {
       filename,
       data: dataBuffer,
     });
@@ -41,6 +41,22 @@ class DatabaseFilesService {
       throw new NotFoundException();
     }
     return file;
+  }
+
+  async uploadDatabaseFile(dataBuffer: Buffer, filename: string) {
+    const newFile = this.databaseFilesRepository.create({
+      filename,
+      data: dataBuffer,
+    });
+    await this.databaseFilesRepository.save(newFile);
+    return newFile;
+  }
+
+  async deleteFileById(fileId: number) {
+    const result = await this.databaseFilesRepository.delete(fileId);
+    if (!result.affected) {
+      throw new NotFoundException();
+    }
   }
 }
 

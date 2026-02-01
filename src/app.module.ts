@@ -14,6 +14,7 @@ import { BullModule } from '@nestjs/bull';
 import { DatabaseFilesModule } from './databaseFiles/databaseFiles.module';
 import { BookCategoriesModule } from './book-categories/book-categories.module';
 import { BooksModule } from './books/books.module';
+import { BookCopiesModule } from './book-copies/book-copies.module';
 
 @Module({
   imports: [
@@ -57,7 +58,7 @@ import { BooksModule } from './books/books.module';
         password: configService.get<string>('DB_PASSWORD', 'Nith123'),
         database: configService.get<string>('DB_DATABASE', 'LBTS'),
         autoLoadEntities: true,
-        synchronize: true, // Disable in production
+        synchronize: true,
       }),
     }),
     BullModule.forRootAsync({
@@ -77,6 +78,7 @@ import { BooksModule } from './books/books.module';
     DatabaseFilesModule,
     BookCategoriesModule,
     BooksModule,
+    BookCopiesModule,
   ],
   controllers: [AppController, ProfileController],
   providers: [AppService],

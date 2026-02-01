@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -17,7 +18,10 @@ export class BookCategoriesService {
   ) {}
 
   //Create a new book category
-  async create(createBookCategoryDto: CreateBookCategoryDto) {
+  async create(
+    createBookCategoryDto: CreateBookCategoryDto,
+    icon?: Express.Multer.File,
+  ) {
     // Check if category name already exists
     const existingCategory = await this.bookCategoryRepository.findOne({
       where: { categoryname: createBookCategoryDto.categoryname },
@@ -29,12 +33,37 @@ export class BookCategoriesService {
       );
     }
 
+    // preset icon → iconValue REQUIRED
+    if (
+      createBookCategoryDto.iconType === 'preset' &&
+      !createBookCategoryDto.iconValue
+    ) {
+      throw new BadRequestException(
+        'iconValue is required when iconType is preset',
+      );
+    }
+
+    // custom icon → FILE REQUIRED
+    if (createBookCategoryDto.iconType === 'custom' && !icon) {
+      throw new BadRequestException(
+        'Icon file is required when iconType is custom',
+      );
+    }
+
+    // Handle icon storage logic
+    let iconValue = createBookCategoryDto.iconValue ?? 'book';
+
+    if (createBookCategoryDto.iconType === 'custom' && icon) {
+      // Example: save filename (you can replace with cloud upload later)
+      iconValue = icon.filename;
+    }
+
     // Create new category with icon
     const newCategory = this.bookCategoryRepository.create({
       categoryname: createBookCategoryDto.categoryname,
       description: createBookCategoryDto.description,
-      iconType: createBookCategoryDto.iconType || 'preset',
-      iconValue: createBookCategoryDto.iconValue || 'book',
+      iconType: createBookCategoryDto.iconType ?? 'preset',
+      iconValue,
     });
 
     const savedCategory = await this.bookCategoryRepository.save(newCategory);

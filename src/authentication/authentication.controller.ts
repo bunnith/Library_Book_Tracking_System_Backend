@@ -9,6 +9,8 @@ import {
   ClassSerializerInterceptor,
   UseInterceptors,
   Patch,
+  Param,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { AuthenticationService } from './authentication.service';
 import RegisterDto from './dto/register.dto';
@@ -17,16 +19,24 @@ import { LocalAuthenticationGuard } from './local-auth/localAuthentication.guard
 import JwtAuthenticationGuard from './jwt-auth/jwt-authentication.guard';
 import { UsersService } from '../users/users.service';
 import JwtRefreshGuard from './refresh-auth/jwt-refresh.guard';
-import { EmailConfirmationService } from '../emailConfirmation/emailConfirmation.service';
-import { ApiBearerAuth, ApiBody, ApiTags, ApiOperation } from '@nestjs/swagger';
-import LogInDto from './dto/logIn.dto';
+import { EmailConfirmationGuard } from '../emailConfirmation/emailConfirmation.guard';
+import EmailConfirmationService from '../emailConfirmation/emailConfirmation.service';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
+// import LogInDto from './dto/logIn.dto';
 import ChangePasswordDto from './dto/change-password.dto';
 import ResetPasswordDto from './dto/reset-password.dto';
 import ForgotPasswordDto from './dto/forgot-password.dto';
 import RequestResetOtpDto from './dto/requestResetOtp.dto';
 import VerifyResetOtpDto from './dto/verifyResetOtp.dto';
+import UpdateRoleDto from './dto/updateRole.dto';
+import { RolesGuard } from './guards/roles.guard';
+import { Roles } from './decorators/roles.decorator';
+import { Role } from './enums/role.enum';
+import { Res } from '@nestjs/common';
+import express from 'express';
+import express_1 from 'express';
 
-@ApiTags('authentication')
+@ApiTags('Authentication')
 @Controller('authentication')
 @UseInterceptors(ClassSerializerInterceptor)
 export class AuthenticationController {
@@ -39,97 +49,126 @@ export class AuthenticationController {
   @Post('register')
   async register(@Body() registrationData: RegisterDto) {
     const user = await this.authenticationService.register(registrationData);
-    await this.emailConfirmationService.sendVerificationLink(
-      registrationData.email,
-    );
-    return user;
+    return {
+      message:
+        'Registration successful. Please check your email to verify your account.',
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+      },
+    };
   }
 
   @HttpCode(200)
   @UseGuards(LocalAuthenticationGuard)
   @Post('log-in')
-  @ApiBody({ type: LogInDto })
-  async logIn(@Req() request: RequestWithUser, @Body() loginDto: LogInDto) {
-    const { user } = request;
-    const rememberMe = loginDto.rememberMe || false;
+  async logIn(
+    @Req() request: RequestWithUser,
+    @Res({ passthrough: true }) res: express.Response,
+  ) {
+    const { user, body } = request;
+    const rememberMe = body.rememberMe || false;
 
-    // Generate tokens with rememberMe flag
-    const accessTokenCookie =
+    const accessTokenData =
       this.authenticationService.getCookieWithJwtAccessToken(
         user.id,
-        false,
         rememberMe,
       );
-    const { cookie: refreshTokenCookie, token: refreshToken } =
+    const refreshTokenData =
       this.authenticationService.getCookieWithJwtRefreshToken(
         user.id,
         rememberMe,
       );
 
-    await this.usersService.setCurrentRefreshToken(refreshToken, user.id);
+    await this.usersService.setCurrentRefreshToken(
+      refreshTokenData.token,
+      user.id,
+    );
 
-    if (request.res) {
-      request.res.setHeader('Set-Cookie', [
-        accessTokenCookie,
-        refreshTokenCookie,
-      ]);
-    }
+    res.setHeader('Set-Cookie', [
+      accessTokenData.cookie,
+      refreshTokenData.cookie,
+    ]);
 
     return {
-      ...user,
-      message: rememberMe
-        ? 'Logged in successfully. You will stay logged in for 30 days.'
-        : 'Logged in successfully. Session will expire after inactivity.',
+      message: 'Login successful',
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        isEmailConfirmed: user.isEmailConfirmed,
+      },
+      accessToken: accessTokenData.token,
+      refreshToken: refreshTokenData.token,
     };
   }
 
-  @UseGuards(JwtAuthenticationGuard)
   @Post('log-out')
+  @UseGuards(JwtAuthenticationGuard)
   @HttpCode(200)
-  async logOut(@Req() request: RequestWithUser) {
-    await this.usersService.removeRefreshToken(request.user.id);
-    if (request.res) {
-      request.res.setHeader(
-        'Set-Cookie',
-        this.authenticationService.getCookiesForLogOut(),
-      );
-    }
+  async logOut(
+    @Req() req: RequestWithUser,
+    @Res({ passthrough: true }) res: express_1.Response,
+  ) {
+    await this.usersService.removeRefreshToken(req.user.id);
+    res.setHeader(
+      'Set-Cookie',
+      this.authenticationService.getCookiesForLogOut(),
+    );
+    return { message: 'Logout successful' };
   }
 
+  @Get('me')
   @UseGuards(JwtAuthenticationGuard)
-  @Get()
-  authenticate(@Req() request: RequestWithUser) {
-    return request.user;
+  authenticate(@Req() req: RequestWithUser) {
+    return {
+      user: {
+        id: req.user.id,
+        email: req.user.email,
+        name: req.user.name,
+        role: req.user.role,
+        phoneNumber: req.user.phoneNumber,
+        address: req.user.address,
+        isEmailConfirmed: req.user.isEmailConfirmed,
+        // createdAt: req.user.createdAt,
+      },
+    };
   }
 
   @UseGuards(JwtRefreshGuard)
   @Get('refresh')
-  refresh(@Req() request: RequestWithUser) {
-    const accessTokenCookie =
+  refresh(
+    @Req() request: RequestWithUser,
+    @Res({ passthrough: true }) res: express_1.Response,
+  ) {
+    const accessTokenData =
       this.authenticationService.getCookieWithJwtAccessToken(request.user.id);
 
-    if (request.res) {
-      request.res.setHeader('Set-Cookie', accessTokenCookie);
-    }
-    return request.user;
+    res.setHeader('Set-Cookie', accessTokenData.cookie);
+
+    return {
+      message: 'Token refreshed successfully',
+      user: request.user,
+      accessToken: accessTokenData.token,
+    };
   }
 
   // Change Password
-  @Patch('change-password')
+  @UseGuards(EmailConfirmationGuard)
   @UseGuards(JwtAuthenticationGuard)
+  @Post('change-password')
   @HttpCode(200)
-  @ApiBearerAuth()
   async changePassword(
     @Req() request: RequestWithUser,
     @Body() changePasswordDto: ChangePasswordDto,
   ) {
     return this.authenticationService.changePassword(
       request.user.id,
-      changePasswordDto.currentPassword,
-      changePasswordDto.newPassword,
+      changePasswordDto,
     );
   }
-
   // WEB: PASSWORD RESET WITH LINK (Admin/Staff)
   @Post('forgot-password-link')
   @HttpCode(200)
@@ -182,20 +221,51 @@ export class AuthenticationController {
     return this.authenticationService.sendPasswordResetOTP(requestOtpDto.email);
   }
 
+  // Request Password Reset OTP
+  @Post('request-reset-otp')
+  @HttpCode(200)
+  async requestPasswordResetOtp(
+    @Body() requestResetOtpDto: RequestResetOtpDto,
+  ) {
+    return this.authenticationService.requestPasswordResetOtp(
+      requestResetOtpDto,
+    );
+  }
+
+  // Verify Password Reset OTP
+  @Post('verify-reset-otp')
+  @HttpCode(200)
+  async verifyResetOtp(@Body() verifyResetOtpDto: VerifyResetOtpDto) {
+    return this.authenticationService.verifyResetOtp(verifyResetOtpDto);
+  }
+
   // Reset Password
   @Post('reset-password')
   @HttpCode(200)
   async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
-    return this.authenticationService.resetPassword(
-      resetPasswordDto.token,
-      resetPasswordDto.newPassword,
-    );
+    return this.authenticationService.resetPassword(resetPasswordDto);
   }
 
   // Forgot Password
   @Post('forgot-password')
   @HttpCode(200)
   async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
-    return this.authenticationService.forgotPassword(forgotPasswordDto.email);
+    return this.authenticationService.forgotPassword(forgotPasswordDto);
+  }
+
+  // Update User Role (ADMIN only)
+  @UseGuards(JwtAuthenticationGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Patch('users/:id/role')
+  async updateUserRole(
+    @Req() request: RequestWithUser,
+    @Param('id', ParseIntPipe) userId: number,
+    @Body() updateRoleDto: UpdateRoleDto,
+  ) {
+    return this.authenticationService.updateUserRole(
+      request.user.id,
+      userId,
+      updateRoleDto.role,
+    );
   }
 }

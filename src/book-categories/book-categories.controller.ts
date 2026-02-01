@@ -21,6 +21,9 @@ import JwtAuthenticationGuard from '../authentication/jwt-auth/jwt-authenticatio
 import { RolesGuard } from '../authentication/guards/roles.guard';
 import { Roles } from '../authentication/decorators/roles.decorator';
 import { Role } from '../authentication/enums/role.enum';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadedFile } from '@nestjs/common';
+import { ApiConsumes, ApiBody } from '@nestjs/swagger';
 import {
   ApiTags,
   ApiOperation,
@@ -43,6 +46,8 @@ export class BookCategoriesController {
   @UseGuards(RolesGuard)
   @Roles(Role.STAFF)
   @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(FileInterceptor('icon'))
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Create a new book category (STAFF only)' })
   @ApiResponse({ status: 201, description: 'Category created successfully' })
   @ApiResponse({ status: 409, description: 'Category name already exists' })
@@ -50,8 +55,11 @@ export class BookCategoriesController {
     status: 403,
     description: 'Forbidden - insufficient permissions',
   })
-  create(@Body() createBookCategoryDto: CreateBookCategoryDto) {
-    return this.bookCategoriesService.create(createBookCategoryDto);
+  create(
+    @Body() createBookCategoryDto: CreateBookCategoryDto,
+    @UploadedFile() icon?: Express.Multer.File,
+  ) {
+    return this.bookCategoriesService.create(createBookCategoryDto, icon);
   }
 
   @Patch(':id')
@@ -115,16 +123,6 @@ export class BookCategoriesController {
     return this.bookCategoriesService.findAll();
   }
 
-  @Get(':id')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get a book category by ID' })
-  @ApiParam({ name: 'id', description: 'Category ID', type: 'number' })
-  @ApiResponse({ status: 200, description: 'Category retrieved successfully' })
-  @ApiResponse({ status: 404, description: 'Category not found' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.bookCategoriesService.findOne(id);
-  }
-
   @Get('stats')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get category statistics with book counts' })
@@ -149,5 +147,15 @@ export class BookCategoriesController {
   @ApiResponse({ status: 200, description: 'Search completed successfully' })
   search(@Query('q') searchTerm: string) {
     return this.bookCategoriesService.search(searchTerm);
+  }
+
+  @Get(':id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get a book category by ID' })
+  @ApiParam({ name: 'id', description: 'Category ID', type: 'number' })
+  @ApiResponse({ status: 200, description: 'Category retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Category not found' })
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.bookCategoriesService.findOne(id);
   }
 }

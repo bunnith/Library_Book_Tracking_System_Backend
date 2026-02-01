@@ -9,7 +9,7 @@ import { Book } from './entities/book.entity';
 import CreateBookDto from './dto/create-book.dto';
 import UpdateBookDto from './dto/update-book.dto';
 import { BookCategory } from '../book-categories/entities/book-category.entity';
-
+import { BookStatus } from './enums/book-status.enum';
 @Injectable()
 export class BooksService {
   constructor(
@@ -47,20 +47,10 @@ export class BooksService {
       }
     }
 
-    // Check for duplicate barcode if provided
-    if (createBookDto.barcode) {
-      const existingBook = await this.booksRepository.findOne({
-        where: { barcode: createBookDto.barcode },
-      });
-
-      if (existingBook) {
-        throw new ConflictException(
-          `Book with barcode ${createBookDto.barcode} already exists`,
-        );
-      }
-    }
-
-    const newBook = this.booksRepository.create(createBookDto);
+    const newBook = this.booksRepository.create({
+      ...createBookDto,
+      status: createBookDto.status === BookStatus.INACTIVE ? false : true,
+    });
     const savedBook = await this.booksRepository.save(newBook);
 
     // Fetch with category relation
@@ -111,17 +101,17 @@ export class BooksService {
     }
 
     // Check for duplicate barcode if updating
-    if (updateBookDto.barcode && updateBookDto.barcode !== book.barcode) {
-      const existingBook = await this.booksRepository.findOne({
-        where: { barcode: updateBookDto.barcode },
-      });
+    // if (updateBookDto.barcode && updateBookDto.barcode !== book.barcode) {
+    //   const existingBook = await this.booksRepository.findOne({
+    //     where: { barcode: updateBookDto.barcode },
+    //   });
 
-      if (existingBook && existingBook.id !== id) {
-        throw new ConflictException(
-          `Book with barcode ${updateBookDto.barcode} already exists`,
-        );
-      }
-    }
+    //   if (existingBook && existingBook.id !== id) {
+    //     throw new ConflictException(
+    //       `Book with barcode ${updateBookDto.barcode} already exists`,
+    //     );
+    //   }
+    // }
 
     await this.booksRepository.update(id, updateBookDto);
 
@@ -238,9 +228,9 @@ export class BooksService {
       .orWhere('book.isbn ILIKE :searchTerm', {
         searchTerm: `%${searchTerm}%`,
       })
-      .orWhere('book.barcode ILIKE :searchTerm', {
-        searchTerm: `%${searchTerm}%`,
-      })
+      // .orWhere('book.barcode ILIKE :searchTerm', {
+      //   searchTerm: `%${searchTerm}%`,
+      // })
       .orderBy('book.title', 'ASC')
       .getMany();
 
@@ -254,22 +244,22 @@ export class BooksService {
   /**
    * Get books with low stock
    */
-  async findLowStock(threshold: number = 5) {
-    const books = await this.booksRepository.find({
-      where: {
-        stock: threshold,
-      },
-      relations: ['category'],
-      order: { stock: 'ASC' },
-    });
+  // async findLowStock(threshold: number = 5) {
+  //   const books = await this.booksRepository.find({
+  //     where: {
+  //       stock: threshold,
+  //     },
+  //     relations: ['category'],
+  //     order: { stock: 'ASC' },
+  //   });
 
-    return {
-      message: 'Low stock books retrieved successfully',
-      threshold,
-      count: books.length,
-      data: books,
-    };
-  }
+  //   return {
+  //     message: 'Low stock books retrieved successfully',
+  //     threshold,
+  //     count: books.length,
+  //     data: books,
+  //   };
+  // }
 
   /**
    * Get available books (status = true, stock > 0)
@@ -279,7 +269,7 @@ export class BooksService {
       .createQueryBuilder('book')
       .leftJoinAndSelect('book.category', 'category')
       .where('book.status = :status', { status: true })
-      .andWhere('book.stock > :stock', { stock: 0 })
+      // .andWhere('book.stock > :stock', { stock: 0 })
       .orderBy('book.title', 'ASC')
       .getMany();
 
@@ -296,14 +286,14 @@ export class BooksService {
     const availableBooks = await this.booksRepository.count({
       where: { status: true },
     });
-    const outOfStock = await this.booksRepository.count({
-      where: { stock: 0 },
-    });
+    // const outOfStock = await this.booksRepository.count({
+    //   where: { stock: 0 },
+    // });
 
-    const totalStock = await this.booksRepository
-      .createQueryBuilder('book')
-      .select('SUM(book.stock)', 'total')
-      .getRawOne();
+    // const totalStock = await this.booksRepository
+    //   .createQueryBuilder('book')
+    // .select('SUM(book.stock)', 'total')
+    //   .getRawOne();
 
     return {
       message: 'Statistics retrieved successfully',
@@ -311,8 +301,8 @@ export class BooksService {
         totalBooks,
         availableBooks,
         unavailableBooks: totalBooks - availableBooks,
-        outOfStock,
-        totalStock: parseInt(totalStock.total) || 0,
+        // outOfStock,
+        // totalStock: parseInt(totalStock.total) || 0,
       },
     };
   }

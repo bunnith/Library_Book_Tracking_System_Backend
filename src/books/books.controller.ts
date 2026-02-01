@@ -73,10 +73,10 @@ export class BooksController {
     return this.booksService.findAvailable();
   }
 
-  @Get('low-stock')
-  findLowStock(@Query('threshold', ParseIntPipe) threshold?: number) {
-    return this.booksService.findLowStock(threshold);
-  }
+  // @Get('low-stock')
+  // findLowStock(@Query('threshold', ParseIntPipe) threshold?: number) {
+  //   return this.booksService.findLowStock(threshold);
+  // }
 
   // Get books by category
   @Get('category/:categoryId')

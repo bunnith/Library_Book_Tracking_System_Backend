@@ -3,11 +3,11 @@ import {
   IsNotEmpty,
   IsOptional,
   IsNumber,
-  IsBoolean,
   MaxLength,
-  Min,
+  IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { BookStatus } from '../enums/book-status.enum';
 
 export class CreateBookDto {
   @IsString()
@@ -25,24 +25,8 @@ export class CreateBookDto {
   isbn?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  barcode?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  shelf?: string;
-
-  @IsOptional()
-  @IsNumber()
-  @Type(() => Number)
-  @Min(0)
-  stock?: number;
-
-  @IsOptional()
-  @IsBoolean()
-  status?: boolean;
+  @IsEnum(BookStatus)
+  status?: BookStatus;
 
   @IsOptional()
   @IsNumber()

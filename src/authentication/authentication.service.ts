@@ -18,6 +18,13 @@ import { Repository, LessThan } from 'typeorm';
 import User from '../users/users.entity';
 import PasswordResetOtp from './entities/passwordReset.entity';
 import EmailService from '../email/email.service';
+import EmailConfirmationService from '../emailConfirmation/emailConfirmation.service';
+import ForgotPasswordDto from './dto/forgot-password.dto';
+import ResetPasswordDto from './dto/reset-password.dto';
+import ChangePasswordDto from './dto/change-password.dto';
+import RequestResetOtpDto from './dto/requestResetOtp.dto';
+import VerifyResetOtpDto from './dto/verifyResetOtp.dto';
+import { Role } from './enums/role.enum';
 
 interface PasswordResetTokenPayload {
   email: string;
@@ -30,19 +37,28 @@ export class AuthenticationService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
+    private readonly emailConfirmationService: EmailConfirmationService,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     @InjectRepository(PasswordResetOtp)
     private readonly passwordResetOtpRepository: Repository<PasswordResetOtp>,
   ) {}
 
-  public async register(registrationData: RegisterDto) {
+  private otpStore = new Map<string, { otp: string; expiresAt: Date }>();
+
+  public async register(registrationData: RegisterDto): Promise<User> {
     const hashedPassword = await bcrypt.hash(registrationData.password, 10);
     try {
       const createdUser = await this.usersService.create({
         ...registrationData,
         password: hashedPassword,
       });
+
+      // Send confirmation email
+      await this.emailConfirmationService.sendVerificationLink(
+        createdUser.email,
+      );
+
       return createdUser;
     } catch (error: any) {
       if (error?.code === PostgresErrorCode.UniqueViolation) {
@@ -58,36 +74,124 @@ export class AuthenticationService {
     }
   }
 
-  public async changePassword(
-    userId: number,
-    currentPassword: string,
-    newPassword: string,
+  // Validate user credentials
+  public async getAuthenticatedUser(email: string, plainTextPassword: string) {
+    try {
+      const user = await this.usersService.getByEmail(email);
+      await this.verifyPassword(plainTextPassword, user.password || '');
+      return user;
+    } catch (error) {
+      throw new HttpException(
+        'Wrong credentials provided',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  // Verify password helper
+  private async verifyPassword(
+    plainTextPassword: string,
+    hashedPassword: string,
   ) {
-    const user = await this.usersService.getById(userId);
-    if (!user) {
-      throw new NotFoundException('User not found...');
-    }
-    //Verify current password
-    await this.verifyPassword(currentPassword, user.password || '');
-
-    //Compare the old password with the password in DB
-    const passwordMatch = await bcrypt.compare(
-      currentPassword,
-      user.password || '',
+    const isPasswordMatching = await bcrypt.compare(
+      plainTextPassword,
+      hashedPassword,
     );
-    if (!passwordMatch) {
-      throw new UnauthorizedException('Wrong credentials');
+    if (!isPasswordMatching) {
+      throw new HttpException(
+        'Wrong credentials provided',
+        HttpStatus.BAD_REQUEST,
+      );
     }
+  }
 
-    //Change user's password
-    const newHashedPassword = await bcrypt.hash(newPassword, 10);
+  // Generate JWT token and cookie
+  public getCookieWithJwtAccessToken(userId: number, rememberMe = false) {
+    const payload: TokenPayload = { userId };
+    const expiresIn = rememberMe
+      ? this.configService.get('JWT_REMEMBER_ME_EXPIRATION_TIME')
+      : this.configService.get('JWT_EXPIRATION_TIME');
 
-    // Update password using repository
-    await this.usersRepository.update(userId, {
-      password: newHashedPassword,
+    const token = this.jwtService.sign(payload, {
+      secret: this.configService.get('JWT_SECRET'),
+      expiresIn: `${expiresIn}s`,
     });
 
-    return { message: 'Password changed successfully' };
+    return {
+      token,
+      cookie: `Authentication=${token}; HttpOnly; Path=/; SameSite=Lax`,
+    };
+  }
+
+  // Generate JWT refresh token and cookie
+  public getCookieWithJwtRefreshToken(userId: number, rememberMe = false) {
+    const payload: TokenPayload = { userId };
+    const expiresIn = rememberMe
+      ? this.configService.get('JWT_REMEMBER_ME_REFRESH_EXPIRATION_TIME')
+      : this.configService.get('JWT_REFRESH_TOKEN_EXPIRATION_TIME');
+
+    const token = this.jwtService.sign(payload, {
+      secret: this.configService.get('JWT_REFRESH_TOKEN_SECRET'),
+      expiresIn: `${expiresIn}s`,
+    });
+
+    const cookie = `Refresh=${token}; HttpOnly; Path=/; SameSite=Lax`;
+    return {
+      cookie,
+      token,
+    };
+  }
+
+  // Generate cookies for logout
+  public getCookiesForLogOut() {
+    return [
+      'Authentication=; HttpOnly; Path=/; Max-Age=0',
+      'Refresh=; HttpOnly; Path=/; Max-Age=0',
+    ];
+  }
+
+  // CHANGE PASSWORD METHOD
+  async changePassword(userId: number, changePasswordDto: ChangePasswordDto) {
+    const user = await this.usersService.getById(userId);
+
+    // 1️ Ensure user has a password
+    if (!user.password) {
+      throw new HttpException('Password not set', HttpStatus.BAD_REQUEST);
+    }
+
+    // 2️ Verify current password
+    const isPasswordValid = await bcrypt.compare(
+      changePasswordDto.currentPassword,
+      user.password,
+    );
+
+    if (!isPasswordValid) {
+      throw new HttpException(
+        'Current password is incorrect',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // 3️ Check if new password is same as current
+    const isSamePassword = await bcrypt.compare(
+      changePasswordDto.newPassword,
+      user.password,
+    );
+
+    if (isSamePassword) {
+      throw new HttpException(
+        'New password must be different from current password',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // 4️ Hash and update password
+    const hashedPassword = await bcrypt.hash(changePasswordDto.newPassword, 10);
+    await this.usersService.updatePassword(userId, hashedPassword);
+
+    return {
+      message: 'Password changed successfully',
+    };
   }
 
   // WEB: RESET LINK METHOD (For Admin/Staff)
@@ -129,24 +233,80 @@ Library Book Tracking System
     };
   }
 
-  // FORGOT PASSWORD (Generate reset token and return it)
-  public async forgotPassword(email: string) {
-    // Check if user exists with this email
-    const user = await this.usersService.getByEmail(email);
+  // FORGOT PASSWORD
+  async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
+    const user = await this.usersService.getByEmail(forgotPasswordDto.email);
 
     // Generate password reset token
-    const resetToken = this.generatePasswordResetToken(email);
+    const payload: TokenPayload = { userId: user.id };
+    const token = this.jwtService.sign(payload, {
+      secret: this.configService.get('JWT_PASSWORD_RESET_SECRET'),
+      expiresIn: `${this.configService.get('JWT_PASSWORD_RESET_EXPIRATION_TIME')}s`,
+    });
 
-    // In production, you would send this token via email
-    // For now, we return it in the response for testing
-    const resetUrl = `${this.configService.get('FRONTEND_URL')}/reset-password?token=${resetToken}`;
+    // Send password reset email
+    const resetUrl = `${this.configService.get('FRONTEND_URL')}/auth/reset-password?token=${token}`;
+
+    await this.emailService.sendMail({
+      to: user.email,
+      subject: 'Password Reset Request',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #2563eb;">Password Reset Request</h2>
+          <p>Hello ${user.name},</p>
+          <p>We received a request to reset your password. Click the button below to reset it:</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${resetUrl}" style="background-color: #2563eb; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">Reset Password</a>
+          </div>
+          <p>Or copy and paste this link into your browser:</p>
+          <p style="word-break: break-all; color: #2563eb;">${resetUrl}</p>
+          <p>This link will expire in 15 minutes.</p>
+          <p>If you didn't request a password reset, please ignore this email.</p>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #e5e7eb;">
+          <p style="color: #6b7280; font-size: 12px;">This is an automated message, please do not reply.</p>
+        </div>
+      `,
+    });
 
     return {
-      message:
-        'Password reset token generated. In production, this would be sent via email.',
-      token: resetToken, // For testing - remove in production
-      resetUrl: resetUrl, // For testing - remove in production
+      message: 'Password reset link has been sent to your email',
     };
+  }
+
+  // Reset password using token from email (for Web - Admin/Staff)
+  async resetPassword(resetPasswordDto: ResetPasswordDto) {
+    try {
+      // Verify token
+      const payload = this.jwtService.verify(resetPasswordDto.token, {
+        secret: this.configService.get('JWT_PASSWORD_RESET_SECRET'),
+      });
+
+      const user = await this.usersService.getById(payload.userId);
+
+      // Hash new password
+      const hashedPassword = await bcrypt.hash(
+        resetPasswordDto.newPassword,
+        10,
+      );
+
+      // Update password
+      await this.usersService.updatePassword(user.id, hashedPassword);
+
+      return {
+        message: 'Password has been reset successfully',
+      };
+    } catch (error) {
+      if (error.name === 'TokenExpiredError') {
+        throw new HttpException(
+          'Password reset token has expired',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      throw new HttpException(
+        'Invalid password reset token',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
   }
 
   public generatePasswordResetToken(email: string): string {
@@ -235,25 +395,102 @@ Library Book Tracking System
     };
   }
 
-  public async resetPassword(resetToken: string, newPassword: string) {
-    // Decode and verify the reset token
-    const email = await this.decodePasswordResetToken(resetToken);
+  // REQUEST PASSWORD RESET OTP
+  async requestPasswordResetOtp(requestResetOtpDto: RequestResetOtpDto) {
+    const user = await this.usersService.getByEmail(requestResetOtpDto.email);
 
-    // Get user by email
-    const user = await this.usersService.getByEmail(email);
-    if (!user) {
-      throw new NotFoundException('User not found');
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Store OTP with 15 minutes expiration
+    const expiresAt = new Date();
+    expiresAt.setMinutes(expiresAt.getMinutes() + 15);
+    this.otpStore.set(user.email, { otp, expiresAt });
+
+    // Send OTP email
+    await this.emailService.sendMail({
+      to: user.email,
+      subject: 'Password Reset OTP',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #2563eb;">Password Reset OTP</h2>
+          <p>Hello ${user.name},</p>
+          <p>Your password reset OTP is:</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <div style="background-color: #f3f4f6; padding: 20px; border-radius: 10px; display: inline-block;">
+              <span style="font-size: 32px; font-weight: bold; letter-spacing: 5px; color: #2563eb;">${otp}</span>
+            </div>
+          </div>
+          <p>This OTP will expire in 15 minutes.</p>
+          <p>If you didn't request a password reset, please ignore this email.</p>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #e5e7eb;">
+          <p style="color: #6b7280; font-size: 12px;">This is an automated message, please do not reply.</p>
+        </div>
+      `,
+    });
+
+    return {
+      message: 'Password reset OTP has been sent to your email',
+    };
+  }
+
+  // VERIFY RESET OTP
+  async verifyResetOtp(verifyResetOtpDto: VerifyResetOtpDto) {
+    const user = await this.usersService.getByEmail(verifyResetOtpDto.email);
+
+    // Get stored OTP
+    const storedData = this.otpStore.get(user.email);
+
+    if (!storedData) {
+      throw new HttpException(
+        'No OTP request found. Please request a new OTP',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // Check if OTP is expired
+    if (new Date() > storedData.expiresAt) {
+      this.otpStore.delete(user.email);
+      throw new HttpException(
+        'OTP has expired. Please request a new one',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // Verify OTP
+    if (storedData.otp !== verifyResetOtpDto.otp) {
+      throw new HttpException('Invalid OTP', HttpStatus.BAD_REQUEST);
     }
 
     // Hash new password
-    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await bcrypt.hash(verifyResetOtpDto.newPassword, 10);
+    // Update password
+    await this.usersService.updatePassword(user.id, hashedPassword);
 
-    // Update password using repository
-    await this.usersRepository.update(user.id, {
-      password: hashedNewPassword,
-    });
+    // Remove used OTP
+    this.otpStore.delete(user.email);
 
-    return { message: 'Password reset successfully' };
+    return {
+      message: 'Password has been reset successfully',
+    };
+  }
+
+  // ADMIN: UPDATE USER ROLE
+  async updateUserRole(adminId: number, userId: number, newRole: Role) {
+    // Verify admin
+    const admin = await this.usersService.getById(adminId);
+    if (admin.role !== Role.ADMIN) {
+      throw new HttpException(
+        'Only administrators can update user roles',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
+    // Update role
+    await this.usersService.updateUserRole(userId, newRole);
+
+    return {
+      message: 'User role updated successfully',
+    };
   }
 
   // MOBILE: OTP METHOD (For Users/Students)
@@ -425,106 +662,6 @@ Library Book Tracking System
       message: 'Expired OTPs cleaned up',
       deletedCount: result.affected || 0,
     };
-  }
-
-  public getCookieWithJwtAccessToken(
-    userId: number,
-    isSecondFactorAuthenticated = false,
-    rememberMe = false,
-  ) {
-    const payload: TokenPayload = { userId, isSecondFactorAuthenticated };
-    const secret =
-      this.configService.get('JWT_ACCESS_TOKEN_SECRET') ||
-      this.configService.get('JWT_SECRET');
-    // Calculate expiration time based on rememberMe
-    let expirationTime: string;
-    if (rememberMe) {
-      // 30 days for remember me
-      expirationTime =
-        this.configService.get('JWT_REMEMBER_ME_EXPIRATION_TIME') || '2592000';
-    } else {
-      // 1 hour for normal login
-      expirationTime =
-        this.configService.get('JWT_ACCESS_TOKEN_EXPIRATION_TIME') ||
-        this.configService.get('JWT_EXPIRATION_TIME') ||
-        '3600';
-    }
-
-    const token = this.jwtService.sign(payload, {
-      secret,
-      expiresIn: parseInt(expirationTime),
-    });
-    return `Authentication=${token}; HttpOnly; Path=/; Max-Age=${expirationTime}`;
-  }
-
-  public getCookieWithJwtRefreshToken(
-    userId: number,
-    rememberMe: boolean = false,
-    // rememberMe: boolean,
-  ) {
-    const payload: TokenPayload = { userId };
-    const secret = this.configService.get('JWT_REFRESH_TOKEN_SECRET');
-
-    // Calculate expiration time based on rememberMe
-    let expirationTime: string;
-    if (rememberMe) {
-      // 30 days for remember me
-      expirationTime =
-        this.configService.get('JWT_REMEMBER_ME_REFRESH_EXPIRATION_TIME') ||
-        '2592000';
-    } else {
-      // 3 days for normal login
-      expirationTime =
-        this.configService.get('JWT_REFRESH_TOKEN_EXPIRATION_TIME') || '259200';
-    }
-
-    const token = this.jwtService.sign(payload, {
-      secret,
-      expiresIn: parseInt(expirationTime),
-    });
-
-    const cookie = `Refresh=${token}; HttpOnly; Path=/; Max-Age=${expirationTime}`;
-
-    return {
-      cookie,
-      token,
-    };
-  }
-
-  public getCookiesForLogOut() {
-    return [
-      'Authentication=; HttpOnly; Path=/; Max-Age=0',
-      'Refresh=; HttpOnly; Path=/; Max-Age=0',
-    ];
-  }
-
-  public async getAuthenticatedUser(email: string, plainTextPassword: string) {
-    try {
-      const user = await this.usersService.getByEmail(email);
-      await this.verifyPassword(plainTextPassword, user.password || '');
-      return user;
-    } catch {
-      throw new HttpException(
-        'Wrong credentials provided',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-  }
-
-  private async verifyPassword(
-    plainTextPassword: string,
-    hashedPassword: string,
-  ) {
-    const isPasswordMatching = await bcrypt.compare(
-      plainTextPassword,
-      hashedPassword,
-    );
-    if (!isPasswordMatching) {
-      throw new HttpException(
-        'Wrong credentials provided',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
   }
 
   public async getUserFromAuthenticationToken(token: string) {

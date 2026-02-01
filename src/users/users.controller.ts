@@ -1,100 +1,147 @@
 import {
-  BadRequestException,
-  Body,
   Controller,
   Get,
-  Param,
-  ParseIntPipe,
-  Patch,
   Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseInterceptors,
+  ClassSerializerInterceptor,
+  UseGuards,
   Req,
   UploadedFile,
-  UseGuards,
-  UseInterceptors,
+  ParseIntPipe,
+  ForbiddenException,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import JwtAuthenticationGuard from '../authentication/jwt-auth/jwt-authentication.guard';
 import type RequestWithUser from '../authentication/requestWithUser.interface';
-import LocalFilesInterceptor from '../localFiles/localFiles.interceptor';
-import { ApiBearerAuth, ApiBody, ApiConsumes } from '@nestjs/swagger';
-import FileUploadDto from './dto/fileUpload.dto';
-import { Roles } from 'src/authentication/decorators/roles.decorator';
-import UpdateRoleDto from 'src/authentication/dto/updateRole.dto';
-import { Role } from 'src/authentication/enums/role.enum';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
 import { RolesGuard } from '../authentication/guards/roles.guard';
+import { Roles } from '../authentication/decorators/roles.decorator';
+import { Role } from '../authentication/enums/role.enum';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
+// class UpdateProfileDto {
+//   name?: string;
+//   phoneNumber?: string;
+//   address?: string;
+// }
+
+@ApiTags('Users')
 @Controller('users')
+@UseInterceptors(ClassSerializerInterceptor)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Post('avatar')
-  @UseGuards(JwtAuthenticationGuard)
-  @UseInterceptors(
-    LocalFilesInterceptor({
-      fieldName: 'file',
-      path: '/avatars',
-      fileFilter: (request, file, callback) => {
-        if (!file.mimetype.includes('image')) {
-          return callback(
-            new BadRequestException('Provide a valid image'),
-            false,
-          );
-        }
-        callback(null, true);
-      },
-      limits: {
-        fileSize: Math.pow(1024, 2), // 1MB
-      },
-    }),
-  )
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    description: 'A new avatar for the user',
-    type: FileUploadDto,
-  })
-  async addAvatar(
-    @Req() request: RequestWithUser,
-    @UploadedFile() file: Express.Multer.File,
-  ) {
-    return this.usersService.addAvatar(request.user.id, {
-      path: file.path,
-      filename: file.originalname,
-      mimetype: file.mimetype,
-    });
-  }
-
-  // Admin-only endpoints
-
-  @Get()
+  @ApiOperation({ summary: 'Get all users (Admin only)' })
+  @ApiBearerAuth()
   @UseGuards(JwtAuthenticationGuard, RolesGuard)
   @Roles(Role.ADMIN)
-  @ApiBearerAuth()
+  @Get()
   async getAllUsers() {
     return this.usersService.getAllUsers();
   }
 
-  @Get(':id')
-  @UseGuards(JwtAuthenticationGuard, RolesGuard)
-  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get user by ID' })
   @ApiBearerAuth()
+  @UseGuards(JwtAuthenticationGuard)
+  @Get(':id')
   async getUserById(@Param('id', ParseIntPipe) id: number) {
     return this.usersService.getById(id);
   }
 
-  @Patch(':id/role')
-  @UseGuards(JwtAuthenticationGuard, RolesGuard)
-  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update user profile' })
   @ApiBearerAuth()
-  async updateUserRole(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateRoleDto: UpdateRoleDto,
+  @UseGuards(JwtAuthenticationGuard)
+  @Patch('me')
+  async updateProfile(
     @Req() request: RequestWithUser,
+    @Body() updateProfileDto: UpdateProfileDto,
   ) {
-    // Prevent admin from changing their own role
-    if (id === request.user.id) {
-      throw new BadRequestException('You cannot change your own role');
-    }
+    const updatedUser = await this.usersService.updateProfile(
+      request.user.id,
+      updateProfileDto,
+    );
 
-    return this.usersService.updateUserRole(id, updateRoleDto.role);
+    return {
+      message: 'Profile updated successfully',
+      user: updatedUser,
+    };
+  }
+
+  @ApiOperation({ summary: 'Upload avatar' })
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @UseGuards(JwtAuthenticationGuard)
+  @Post('avatar')
+  @UseInterceptors(FileInterceptor('file'))
+  async addAvatar(
+    @Req() request: RequestWithUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.usersService.addAvatar(
+      request.user.id,
+      file.buffer,
+      file.originalname,
+    );
+  }
+
+  @ApiOperation({ summary: 'Delete avatar' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthenticationGuard)
+  @Delete('avatar')
+  async deleteAvatar(@Req() request: RequestWithUser) {
+    await this.usersService.deleteAvatar(request.user.id);
+    return {
+      message: 'Avatar deleted successfully',
+    };
+  }
+
+  @ApiOperation({ summary: 'Upload local avatar' })
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @UseGuards(JwtAuthenticationGuard)
+  @Post('local-avatar')
+  @UseInterceptors(FileInterceptor('file'))
+  async addLocalAvatar(
+    @Req() request: RequestWithUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.usersService.addLocalAvatar(request.user.id, {
+      filename: file.originalname,
+      path: file.path,
+      mimetype: file.mimetype,
+    });
+  }
+
+  @ApiOperation({ summary: 'Delete local avatar' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthenticationGuard)
+  @Delete('local-avatar')
+  async deleteLocalAvatar(@Req() request: RequestWithUser) {
+    await this.usersService.deleteLocalAvatar(request.user.id);
+    return {
+      message: 'Local avatar deleted successfully',
+    };
   }
 }

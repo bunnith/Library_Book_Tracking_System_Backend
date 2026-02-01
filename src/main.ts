@@ -3,15 +3,13 @@ import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-// import rawBodyMiddleware from './utils/rawBody.middleware';
-// import CustomLogger from './logger/customLogger';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
-  // app.useLogger(app.get(CustomLogger));
+
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,
@@ -23,11 +21,17 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
 
   app.enableCors({
-    origin: configService.get('FRONTEND_URL'),
+    origin: 'http://localhost:5173',
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'Accept',
+      'Origin',
+    ],
   });
-
-  // app.use(rawBodyMiddleware());
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('API with NestJS')
@@ -41,5 +45,8 @@ async function bootstrap() {
   const port = configService.get('PORT') ?? 3000;
 
   await app.listen(port);
+
+  console.log(` Server running on: http://localhost:${port}`);
+  console.log(` CORS enabled for: http://localhost:5173`);
 }
 bootstrap();

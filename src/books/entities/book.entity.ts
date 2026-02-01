@@ -6,8 +6,10 @@ import {
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { BookCategory } from '../../book-categories/entities/book-category.entity';
+import BookCopy from 'src/book-copies/entities/book-copy.entity';
 
 @Entity('book')
 export class Book {
@@ -20,17 +22,8 @@ export class Book {
   @Column({ type: 'varchar', length: 255, nullable: false })
   public author: string;
 
-  @Column({ type: 'numeric', nullable: true })
+  @Column({ type: 'varchar', length: 20, nullable: true, unique: true })
   public isbn: string;
-
-  @Column({ type: 'varchar', length: 255, nullable: true, unique: true })
-  public barcode: string;
-
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  public shelf: string;
-
-  @Column({ type: 'numeric', nullable: false, default: 0 })
-  public stock: number;
 
   @Column({ type: 'boolean', nullable: false, default: true })
   public status: boolean;
@@ -45,11 +38,15 @@ export class Book {
   @JoinColumn({ name: 'category_id' })
   public category: BookCategory;
 
+  @OneToMany(() => BookCopy, (copy) => copy.book)
+  public copies: BookCopy[];
+
   @CreateDateColumn()
   public createdAt: Date;
 
   @UpdateDateColumn()
   public updatedAt: Date;
+  barcode: any;
 }
 
 export default Book;

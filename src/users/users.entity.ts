@@ -60,6 +60,10 @@ class User {
   @Exclude()
   public currentHashedRefreshToken?: string;
 
+  @OneToOne(() => LocalFile, { nullable: true })
+  @JoinColumn()
+  public localAvatar?: LocalFile;
+
   @Column({ default: false })
   public isEmailConfirmed: boolean;
 

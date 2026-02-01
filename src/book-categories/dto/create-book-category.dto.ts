@@ -8,13 +8,7 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateBookCategoryDto {
-  @ApiProperty({
-    description: 'Category name',
-    example: 'Textbooks',
-  })
-  @IsOptional()
-  icon?: any;
-
+  @ApiProperty({ description: 'Category name', example: 'Textbooks' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
@@ -22,26 +16,22 @@ export class CreateBookCategoryDto {
 
   @ApiProperty({
     description: 'Category description',
-    example: 'Academic textbooks for various subjects',
     required: false,
   })
-  @IsString()
   @IsOptional()
+  @IsString()
   description?: string;
 
   @ApiProperty({
-    description: 'Icon type: preset or custom',
+    description: 'Icon type',
     enum: ['preset', 'custom'],
     example: 'preset',
-    required: false,
   })
-  @IsOptional()
-  @IsString()
   @IsIn(['preset', 'custom'])
   iconType: 'preset' | 'custom';
 
   @ApiProperty({
-    description: 'Preset icon name (required if iconType = preset)',
+    description: 'Preset icon name (used when iconType = preset)',
     example: 'book',
     required: false,
   })
@@ -49,4 +39,5 @@ export class CreateBookCategoryDto {
   @IsString()
   iconValue?: string;
 }
+
 export default CreateBookCategoryDto;
