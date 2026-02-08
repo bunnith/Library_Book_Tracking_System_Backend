@@ -6,7 +6,7 @@ import CreateUserDto from './dto/createUser.dto';
 import * as bcrypt from 'bcrypt';
 import DatabaseFilesService from '../databaseFiles/databaseFiles.services';
 import LocalFilesService from '../localFiles/localFiles.service';
-import { Role } from 'src/authentication/enums/role.enum';
+import { Role } from '../authentication/enums/role.enum';
 
 interface LocalFileDto {
   filename: string;

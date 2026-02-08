@@ -1,4 +1,3 @@
-// src/shelf/dto/create-shelf.dto.ts
 import { IsString, IsOptional, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -12,18 +11,19 @@ export class CreateShelfDto {
   @MaxLength(50)
   shelfCode: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'QR-SHELF-A1-12345',
-    description: 'Unique QR code for the shelf',
+    description: 'QR code (auto-generated if not provided)',
     maxLength: 255,
   })
   @IsString()
+  @IsOptional() // Make it optional
   @MaxLength(255)
-  qrCode: string;
+  qrCode?: string;
 
   @ApiPropertyOptional({
     example: 'Fiction',
-    description: 'Section name (Fiction, Science, History, etc.)',
+    description: 'Section name',
     maxLength: 100,
   })
   @IsString()
@@ -43,7 +43,6 @@ export class CreateShelfDto {
 
   @ApiPropertyOptional({
     example: 'Fiction section, row A, shelf 1',
-    description: 'Additional description',
   })
   @IsString()
   @IsOptional()

@@ -1,4 +1,3 @@
-// src/reading-tables/reading-tables.service.ts
 import {
   Injectable,
   NotFoundException,
@@ -9,33 +8,45 @@ import { Repository } from 'typeorm';
 import { ReadingTables } from './entities/reading-tables.entity';
 import { CreateReadingTableDto } from './dto/create-reading-table.dto';
 import { UpdateReadingTableDto } from './dto/update-reading-table.dto';
+import { QRCodeService } from '../common/services/qr-code.service';
 
 @Injectable()
 export class ReadingTablesService {
   constructor(
     @InjectRepository(ReadingTables)
     private readonly readingTableRepository: Repository<ReadingTables>,
+    private readonly qrCodeService: QRCodeService, // Inject QR service
   ) {}
 
   async create(createDto: CreateReadingTableDto): Promise<ReadingTables> {
-    const [existingTableCode, existingQrCode] = await Promise.all([
-      this.readingTableRepository.findOne({
-        where: { tableCode: createDto.tableCode },
-      }),
-      this.readingTableRepository.findOne({
-        where: { qrCode: createDto.qrCode },
-      }),
-    ]);
+    const existingTableCode = await this.readingTableRepository.findOne({
+      where: { tableCode: createDto.tableCode },
+    });
 
     if (existingTableCode) {
       throw new ConflictException('Table code already exists');
     }
 
+    // Auto-generate QR code if not provided
+    let qrCode = createDto.qrCode;
+    if (!qrCode) {
+      qrCode = this.qrCodeService.generateTableQRData(createDto.tableCode);
+    }
+
+    // Check if QR code already exists
+    const existingQrCode = await this.readingTableRepository.findOne({
+      where: { qrCode },
+    });
+
     if (existingQrCode) {
       throw new ConflictException('QR code already exists');
     }
 
-    const table = this.readingTableRepository.create(createDto);
+    const table = this.readingTableRepository.create({
+      ...createDto,
+      qrCode,
+    });
+
     return await this.readingTableRepository.save(table);
   }
 
@@ -81,6 +92,26 @@ export class ReadingTablesService {
     return table;
   }
 
+  async findByShelf(shelfId: string): Promise<ReadingTables[]> {
+    return await this.readingTableRepository.find({
+      where: { shelfId },
+      order: { tableCode: 'ASC' },
+    });
+  }
+
+  async getTableHierarchy(id: string): Promise<ReadingTables> {
+    const table = await this.readingTableRepository.findOne({
+      where: { id },
+      relations: ['shelf'],
+    });
+
+    if (!table) {
+      throw new NotFoundException(`Reading table with ID ${id} not found`);
+    }
+
+    return table;
+  }
+
   async update(id: string, updateDto: UpdateReadingTableDto): Promise<ReadingTables> {
     const table = await this.findOne(id);
 
@@ -108,24 +139,18 @@ export class ReadingTablesService {
 
   async remove(id: string): Promise<void> {
     const table = await this.findOne(id);
-
-    // TODO: Check if table has books before deleting
-    // if (table.currentBooks && table.currentBooks.length > 0) {
-    //   throw new ConflictException('Cannot delete table with books on it');
-    // }
-
     await this.readingTableRepository.remove(table);
   }
 
-  async findByShelf(shelfId: string): Promise<ReadingTables[]> {
-    return await this.readingTableRepository.find({
-      where: { shelfId },
-      order: { tableCode: 'ASC' },
-    });
+  // NEW: Get QR code image for a table
+  async getQRCodeImage(id: string): Promise<string> {
+    const table = await this.findOne(id);
+    return await this.qrCodeService.generateQRCodeDataURL(table.qrCode);
   }
 
-  async getTableHierarchy(id: string): Promise<any> {
+  // NEW: Get QR code buffer for printing
+  async getQRCodeBuffer(id: string): Promise<Buffer> {
     const table = await this.findOne(id);
-    return table;
+    return await this.qrCodeService.generateQRCodeBuffer(table.qrCode);
   }
 }

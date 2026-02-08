@@ -10,7 +10,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtRefreshTokenStrategy } from './strategies/jwt-refresh-token.strategy';
 import { EmailConfirmationModule } from '../emailConfirmation/emailConfirmation.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import User from 'src/users/users.entity';
+import User from '../users/users.entity';
 import PasswordResetOtp from './entities/passwordReset.entity';
 import { EmailModule } from '../email/email.module';
 import { UserPermission } from './entities/user-permission.entity';

@@ -17,9 +17,6 @@ export class ReadingTableResponseDto {
   @ApiProperty({ example: 4 })
   capacity: number;
 
-  @ApiPropertyOptional({ example: 'Large reading table near window' })
-  description?: string;
-
   @ApiProperty({ example: '2024-01-27T10:00:00.000Z' })
   createdAt: Date;
 

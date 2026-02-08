@@ -25,6 +25,8 @@ import { CreateReadingTableDto } from './dto/create-reading-table.dto';
 import { UpdateReadingTableDto } from './dto/update-reading-table.dto';
 import { ReadingTableResponseDto } from './dto/reading-table-response.dto';
 import JwtAuthenticationGuard from '../authentication/guards/jwt-authentication.guard';
+import { Response } from 'express';
+import { Res } from '@nestjs/common';
 
 @ApiTags('Tables')
 @Controller('tables')
@@ -67,6 +69,41 @@ export class TablesController {
     return await this.tablesService.findAll();
   }
 
+@Get(':id/qr-image')
+@ApiOperation({ summary: 'Get reading table QR code as base64 image' })
+@ApiResponse({
+  status: HttpStatus.OK,
+  description: 'Returns QR code as base64 data URL',
+})
+async getQRCodeImage(@Param('id', ParseUUIDPipe) id: string) {
+  const qrCodeDataURL = await this.tablesService.getQRCodeImage(id);
+  return {
+    id,
+    qrCode: qrCodeDataURL,
+    format: 'base64',
+  };
+}
+
+@Get(':id/qr-download')
+@ApiOperation({ summary: 'Download reading table QR code as PNG file' })
+@ApiResponse({
+  status: HttpStatus.OK,
+  description: 'Downloads QR code PNG file',
+})
+async downloadQRCode(
+  @Param('id', ParseUUIDPipe) id: string,
+  @Res() res: Response,
+) {
+  const table = await this.tablesService.findOne(id);
+  const qrCodeBuffer = await this.tablesService.getQRCodeBuffer(id);
+
+  res.set({
+    'Content-Type': 'image/png',
+    'Content-Disposition': `attachment; filename="table-${table.tableCode}.png"`,
+  });
+
+  res.send(qrCodeBuffer);
+}
   @Get('qr/:qrCode')
   @ApiOperation({ summary: 'Get a table by QR code' })
   @ApiResponse({

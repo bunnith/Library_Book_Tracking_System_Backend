@@ -17,6 +17,9 @@ import { ShelfModule } from './shelf/shelf.module';
 import { ReadingTablesModule } from './reading-tables/reading-tables.module';
 import { BookCopiesModule } from './book-copies/book-copies.module';
 import { BorrowingsModule } from './borrowings/borrowings.module';
+import { SeedModule } from './seed/seed.module';
+import { CommonModule } from './common';
+import { ScannerModule } from './scanner/scanner.module';
 
 @Module({
   imports: [
@@ -84,6 +87,9 @@ import { BorrowingsModule } from './borrowings/borrowings.module';
     ReadingTablesModule,
     BookCopiesModule,
     BorrowingsModule,
+    SeedModule,     
+    CommonModule,
+    ScannerModule,
   ],
   controllers: [AppController, ProfileController],
   providers: [AppService],

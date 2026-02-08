@@ -8,7 +8,7 @@ import {
 import { Exclude } from 'class-transformer';
 import Address from './address.entity';
 import LocalFile from '../localFiles/localFile.entity';
-import { Role } from 'src/authentication/enums/role.enum';
+import { Role } from '../authentication/enums/role.enum';
 
 @Entity()
 class User {

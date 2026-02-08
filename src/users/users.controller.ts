@@ -18,9 +18,9 @@ import type RequestWithUser from '../authentication/requestWithUser.interface';
 import LocalFilesInterceptor from '../localFiles/localFiles.interceptor';
 import { ApiBearerAuth, ApiBody, ApiConsumes } from '@nestjs/swagger';
 import FileUploadDto from './dto/fileUpload.dto';
-import { Roles } from 'src/authentication/decorators/roles.decorator';
-import UpdateRoleDto from 'src/authentication/dto/updateRole.dto';
-import { Role } from 'src/authentication/enums/role.enum';
+import { Roles } from '../authentication/decorators/roles.decorator';
+import UpdateRoleDto from '../authentication/dto/updateRole.dto';
+import { Role } from '../authentication/enums/role.enum';
 import { RolesGuard } from '../authentication/guards/roles.guard';
 
 @Controller('users')

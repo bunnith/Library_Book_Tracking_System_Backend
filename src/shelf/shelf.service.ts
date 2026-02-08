@@ -1,41 +1,48 @@
-// src/shelf/shelf.service.ts
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Shelf } from './entities/shelf.entity';
 import { CreateShelfDto } from './dto/create-shelf.dto';
 import { UpdateShelfDto } from './dto/update-shelf.dto';
+import { QRCodeService } from '../common/services/qr-code.service';
 
 @Injectable()
 export class ShelfService {
   constructor(
     @InjectRepository(Shelf)
     private readonly shelfRepository: Repository<Shelf>,
+    private readonly qrCodeService: QRCodeService, // Inject QR service
   ) {}
 
   async create(createShelfDto: CreateShelfDto): Promise<Shelf> {
-    const [existingShelfCode, existingQrCode] = await Promise.all([
-      this.shelfRepository.findOne({
-        where: { shelfCode: createShelfDto.shelfCode },
-      }),
-      this.shelfRepository.findOne({
-        where: { qrCode: createShelfDto.qrCode },
-      }),
-    ]);
+    const existingShelfCode = await this.shelfRepository.findOne({
+      where: { shelfCode: createShelfDto.shelfCode },
+    });
 
     if (existingShelfCode) {
       throw new ConflictException('Shelf code already exists');
     }
 
+    // Auto-generate QR code if not provided
+    let qrCode = createShelfDto.qrCode;
+    if (!qrCode) {
+      qrCode = this.qrCodeService.generateShelfQRData(createShelfDto.shelfCode);
+    }
+
+    // Check if QR code already exists
+    const existingQrCode = await this.shelfRepository.findOne({
+      where: { qrCode },
+    });
+
     if (existingQrCode) {
       throw new ConflictException('QR code already exists');
     }
 
-    const shelf = this.shelfRepository.create(createShelfDto);
+    const shelf = this.shelfRepository.create({
+      ...createShelfDto,
+      qrCode,
+    });
+
     return await this.shelfRepository.save(shelf);
   }
 
@@ -47,8 +54,8 @@ export class ShelfService {
 
   async findBySection(section: string): Promise<Shelf[]> {
     return await this.shelfRepository.find({
-      where: { description: section },
-      order: { shelfCode: 'ASC' },
+      where: { section },
+      order: { rowNumber: 'ASC', shelfCode: 'ASC' },
     });
   }
 
@@ -115,12 +122,18 @@ export class ShelfService {
 
   async remove(id: string): Promise<void> {
     const shelf = await this.findOne(id);
-    
-    // TODO: Check if shelf has books before deleting
-    // if (shelf.currentBooks && shelf.currentBooks.length > 0) {
-    //   throw new ConflictException('Cannot delete shelf with books on it');
-    // }
-
     await this.shelfRepository.remove(shelf);
+  }
+
+  // NEW: Get QR code image for a shelf
+  async getQRCodeImage(id: string): Promise<string> {
+    const shelf = await this.findOne(id);
+    return await this.qrCodeService.generateQRCodeDataURL(shelf.qrCode);
+  }
+
+  // NEW: Get QR code buffer for printing
+  async getQRCodeBuffer(id: string): Promise<Buffer> {
+    const shelf = await this.findOne(id);
+    return await this.qrCodeService.generateQRCodeBuffer(shelf.qrCode);
   }
 }
