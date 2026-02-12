@@ -9,7 +9,8 @@ import {
   OneToMany,
 } from 'typeorm';
 import { BookCategory } from '../../book-categories/entities/book-category.entity';
-import BookCopy from 'src/book-copies/entities/book-copy.entity';
+import { BookCopy } from 'src/book-copies/entities/book-copy.entity';
+import { BookStatus } from '../enums/book-status.enum';
 
 @Entity('book')
 export class Book {
@@ -25,8 +26,12 @@ export class Book {
   @Column({ type: 'varchar', length: 20, nullable: true, unique: true })
   public isbn: string;
 
-  @Column({ type: 'boolean', nullable: false, default: true })
-  public status: boolean;
+  @Column({
+    type: 'enum',
+    enum: BookStatus,
+    default: BookStatus.ACTIVE,
+  })
+  status: BookStatus;
 
   @Column({ name: 'category_id', nullable: true })
   public category_id: number;
@@ -46,7 +51,6 @@ export class Book {
 
   @UpdateDateColumn()
   public updatedAt: Date;
-  barcode: any;
 }
 
 export default Book;

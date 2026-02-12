@@ -4,8 +4,10 @@ import {
   IsNumber,
   IsBoolean,
   MaxLength,
+  IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { BookStatus } from '../enums/book-status.enum';
 
 export class UpdateBookDto {
   @IsOptional()
@@ -23,14 +25,13 @@ export class UpdateBookDto {
   isbn?: string;
 
   @IsOptional()
-  @IsBoolean()
-  status?: boolean;
+  @IsEnum(BookStatus)
+  status?: BookStatus;
 
   @IsOptional()
   @IsNumber()
   @Type(() => Number)
   category_id?: number;
-  barcode: any;
 }
 
 export default UpdateBookDto;

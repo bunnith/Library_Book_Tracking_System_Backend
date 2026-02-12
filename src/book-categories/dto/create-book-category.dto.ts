@@ -3,41 +3,39 @@ import {
   IsNotEmpty,
   IsOptional,
   MaxLength,
-  IsIn,
+  IsEnum,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
+export enum IconType {
+  PRESET = 'preset',
+  CUSTOM = 'custom',
+}
+
 export class CreateBookCategoryDto {
-  @ApiProperty({ description: 'Category name', example: 'Textbooks' })
+  @ApiProperty({ example: 'Textbooks' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
-  categoryname: string;
+  categoryName: string;
 
-  @ApiProperty({
-    description: 'Category description',
-    required: false,
-  })
+  @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
   description?: string;
 
-  @ApiProperty({
-    description: 'Icon type',
-    enum: ['preset', 'custom'],
-    example: 'preset',
-  })
-  @IsIn(['preset', 'custom'])
-  iconType: 'preset' | 'custom';
+  @ApiProperty({ enum: IconType, example: IconType.PRESET })
+  @IsEnum(IconType)
+  iconType: IconType;
 
   @ApiProperty({
-    description: 'Preset icon name (used when iconType = preset)',
-    example: 'book',
     required: false,
+    example: 'book',
+    description: 'Required when iconType = preset',
   })
-  @IsOptional()
+  @ValidateIf((o) => o.iconType === IconType.PRESET)
   @IsString()
+  @IsNotEmpty()
   iconValue?: string;
 }
-
-export default CreateBookCategoryDto;

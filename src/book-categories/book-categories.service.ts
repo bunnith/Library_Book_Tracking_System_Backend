@@ -7,8 +7,14 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BookCategory } from './entities/book-category.entity';
-import CreateBookCategoryDto from './dto/create-book-category.dto';
-import UpdateBookCategoryDto from './dto/update-book-category.dto';
+import { CreateBookCategoryDto } from './dto/create-book-category.dto';
+import { UpdateBookCategoryDto } from './dto/update-book-category.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
+import * as path from 'path';
+import * as fs from 'fs';
+import { promisify } from 'util';
+
+const unlinkAsync = promisify(fs.unlink);
 
 @Injectable()
 export class BookCategoriesService {
@@ -24,79 +30,97 @@ export class BookCategoriesService {
   ) {
     // Check if category name already exists
     const existingCategory = await this.bookCategoryRepository.findOne({
-      where: { categoryname: createBookCategoryDto.categoryname },
+      where: { categoryName: createBookCategoryDto.categoryName },
     });
 
     if (existingCategory) {
       throw new ConflictException(
-        `Category with name "${createBookCategoryDto.categoryname}" already exists`,
+        `Category with name "${createBookCategoryDto.categoryName}" already exists`,
       );
     }
 
-    // preset icon → iconValue REQUIRED
-    if (
-      createBookCategoryDto.iconType === 'preset' &&
-      !createBookCategoryDto.iconValue
-    ) {
-      throw new BadRequestException(
-        'iconValue is required when iconType is preset',
-      );
-    }
-
-    // custom icon → FILE REQUIRED
-    if (createBookCategoryDto.iconType === 'custom' && !icon) {
-      throw new BadRequestException(
-        'Icon file is required when iconType is custom',
-      );
-    }
-
-    // Handle icon storage logic
-    let iconValue = createBookCategoryDto.iconValue ?? 'book';
+    // Handle icon based on type
+    let iconValue = createBookCategoryDto.iconValue;
 
     if (createBookCategoryDto.iconType === 'custom' && icon) {
-      // Example: save filename (you can replace with cloud upload later)
-      iconValue = icon.filename;
+      // Save the uploaded file and store its path
+      const uploadPath = path.join(process.cwd(), 'uploads', 'category-icons');
+
+      // Ensure directory exists
+      if (!fs.existsSync(uploadPath)) {
+        fs.mkdirSync(uploadPath, { recursive: true });
+      }
+
+      const fileName = `${Date.now()}-${icon.originalname}`;
+      const filePath = path.join(uploadPath, fileName);
+
+      fs.writeFileSync(filePath, icon.buffer);
+
+      // Store relative path that can be served by static file serving
+      iconValue = `/uploads/category-icons/${fileName}`;
     }
 
     // Create new category with icon
     const newCategory = this.bookCategoryRepository.create({
-      categoryname: createBookCategoryDto.categoryname,
-      description: createBookCategoryDto.description,
-      iconType: createBookCategoryDto.iconType ?? 'preset',
+      ...createBookCategoryDto,
       iconValue,
     });
 
-    const savedCategory = await this.bookCategoryRepository.save(newCategory);
-
-    return {
-      message: 'Book category created successfully',
-      data: savedCategory,
-    };
+    try {
+      const savedCategory = await this.bookCategoryRepository.save(newCategory);
+      return {
+        message: 'Category created successfully',
+        data: savedCategory,
+      };
+    } catch (error: any) {
+      if (error.code === '23505') {
+        throw new ConflictException('Category name already exists');
+      }
+      throw error;
+    }
   }
 
   // Get all book categories
-  async findAll() {
-    const categories = await this.bookCategoryRepository.find({
+  async findAll(pagination: PaginationDto) {
+    const { page, limit } = pagination;
+
+    const [categories, total] = await this.bookCategoryRepository.findAndCount({
       relations: ['books'],
       order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
 
     return {
       message: 'Book categories retrieved successfully',
-      count: categories.length,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
       data: categories,
     };
   }
 
   //Get all categories without relations
-  async findAllSimple() {
-    const categories = await this.bookCategoryRepository.find({
-      order: { categoryname: 'ASC' },
+  async findAllSimple(pagination: PaginationDto) {
+    const { page, limit } = pagination;
+
+    const [categories, total] = await this.bookCategoryRepository.findAndCount({
+      order: { categoryName: 'ASC' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
 
     return {
       message: 'Book categories retrieved successfully',
-      count: categories.length,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
       data: categories,
     };
   }
@@ -121,7 +145,7 @@ export class BookCategoriesService {
   //Get category by name
   async findByName(name: string) {
     const category = await this.bookCategoryRepository.findOne({
-      where: { categoryname: name },
+      where: { categoryName: name },
       relations: ['books'],
     });
 
@@ -137,7 +161,7 @@ export class BookCategoriesService {
 
   //Update a book category
   async update(id: number, updateBookCategoryDto: UpdateBookCategoryDto) {
-    // Check if category exists
+    // Find category
     const category = await this.bookCategoryRepository.findOne({
       where: { category_id: id },
     });
@@ -146,43 +170,25 @@ export class BookCategoriesService {
       throw new NotFoundException(`Book category with ID ${id} not found`);
     }
 
-    // If updating category name, check for duplicates
-    if (updateBookCategoryDto.categoryname) {
+    // Check for duplicate name if name is being updated
+    if (
+      updateBookCategoryDto.categoryName &&
+      updateBookCategoryDto.categoryName !== category.categoryName
+    ) {
       const existingCategory = await this.bookCategoryRepository.findOne({
-        where: { categoryname: updateBookCategoryDto.categoryname },
+        where: { categoryName: updateBookCategoryDto.categoryName },
       });
 
-      if (existingCategory && existingCategory.category_id !== id) {
+      if (existingCategory) {
         throw new ConflictException(
-          `Category with name "${updateBookCategoryDto.categoryname}" already exists`,
+          `Category "${updateBookCategoryDto.categoryName}" already exists`,
         );
       }
     }
 
-    // Prepare update data with icon fields
-    const updateData: Partial<BookCategory> = {};
-
-    if (updateBookCategoryDto.categoryname) {
-      updateData.categoryname = updateBookCategoryDto.categoryname;
-    }
-    if (updateBookCategoryDto.description !== undefined) {
-      updateData.description = updateBookCategoryDto.description;
-    }
-    if (updateBookCategoryDto.iconType) {
-      updateData.iconType = updateBookCategoryDto.iconType;
-    }
-    if (updateBookCategoryDto.iconValue !== undefined) {
-      updateData.iconValue = updateBookCategoryDto.iconValue;
-    }
-
     // Update category
-    await this.bookCategoryRepository.update(id, updateData);
-
-    // Fetch updated category
-    const updatedCategory = await this.bookCategoryRepository.findOne({
-      where: { category_id: id },
-      // relations: ['books'],
-    });
+    Object.assign(category, updateBookCategoryDto);
+    const updatedCategory = await this.bookCategoryRepository.save(category);
 
     return {
       message: 'Book category updated successfully',
@@ -192,7 +198,6 @@ export class BookCategoriesService {
 
   //Delete a book category
   async remove(id: number) {
-    // Check if category exists
     const category = await this.bookCategoryRepository.findOne({
       where: { category_id: id },
       relations: ['books'],
@@ -202,11 +207,23 @@ export class BookCategoriesService {
       throw new NotFoundException(`Book category with ID ${id} not found`);
     }
 
-    //Check if category has books
+    // Check if category has books
     if (category.books && category.books.length > 0) {
       throw new ConflictException(
-        `Cannot delete category "${category.categoryname}" because it has ${category.books.length} book(s) associated with it`,
+        `Cannot delete category "${category.categoryName}" because it has ${category.books.length} book(s) associated with it`,
       );
+    }
+
+    // Delete custom icon file if exists
+    if (category.iconType === 'custom' && category.iconValue) {
+      const filePath = path.join(process.cwd(), category.iconValue);
+      if (fs.existsSync(filePath)) {
+        try {
+          await unlinkAsync(filePath);
+        } catch (error) {
+          console.error('Error deleting icon file:', error);
+        }
+      }
     }
 
     // Delete category
@@ -216,52 +233,55 @@ export class BookCategoriesService {
       message: 'Book category deleted successfully',
       data: {
         category_id: id,
-        categoryname: category.categoryname,
+        categoryName: category.categoryName,
       },
     };
   }
 
   //Get category statistics
   async getStats() {
-    const categories = await this.bookCategoryRepository.find({
-      relations: ['books'],
-    });
-
-    const stats = categories.map((category) => ({
-      category_id: category.category_id,
-      categoryname: category.categoryname,
-      description: category.description,
-      iconType: category.iconType,
-      iconValue: category.iconValue,
-      bookCount: category.books ? category.books.length : 0,
-      createdAt: category.createdAt,
-    }));
+    const stats = await this.bookCategoryRepository
+      .createQueryBuilder('category')
+      .leftJoin('category.books', 'book')
+      .select('category.category_id', 'id')
+      .addSelect('category.categoryName', 'name')
+      .addSelect('COUNT(book.id)', 'bookCount')
+      .groupBy('category.category_id')
+      .getRawMany();
 
     return {
       message: 'Category statistics retrieved successfully',
-      totalCategories: categories.length,
-      totalBooks: stats.reduce((sum, cat) => sum + cat.bookCount, 0),
       data: stats,
     };
   }
 
   // Search categories by name
-  async search(searchTerm: string) {
-    const categories = await this.bookCategoryRepository
+  async search(searchTerm: string, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+
+    const query = this.bookCategoryRepository
       .createQueryBuilder('category')
-      .where('category.categoryname ILIKE :searchTerm', {
+      .leftJoinAndSelect('category.books', 'books')
+      .where('category.categoryName ILIKE :searchTerm', {
         searchTerm: `%${searchTerm}%`,
       })
       .orWhere('category.description ILIKE :searchTerm', {
         searchTerm: `%${searchTerm}%`,
       })
-      .leftJoinAndSelect('category.books', 'books')
-      .orderBy('category.categoryname', 'ASC')
-      .getMany();
+      .orderBy('category.categoryName', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [categories, total] = await query.getManyAndCount();
 
     return {
       message: 'Search completed successfully',
-      count: categories.length,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
       data: categories,
     };
   }

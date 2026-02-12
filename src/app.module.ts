@@ -15,6 +15,7 @@ import { DatabaseFilesModule } from './databaseFiles/databaseFiles.module';
 import { BookCategoriesModule } from './book-categories/book-categories.module';
 import { BooksModule } from './books/books.module';
 import { BookCopiesModule } from './book-copies/book-copies.module';
+import { SeedModule } from './seed/seed.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { BookCopiesModule } from './book-copies/book-copies.module';
     BookCategoriesModule,
     BooksModule,
     BookCopiesModule,
+    SeedModule,
   ],
   controllers: [AppController, ProfileController],
   providers: [AppService],

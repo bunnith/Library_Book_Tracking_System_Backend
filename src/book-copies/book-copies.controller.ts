@@ -19,6 +19,7 @@ import { Roles } from '../authentication/decorators/roles.decorator';
 import { Role } from '../authentication/enums/role.enum';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { CopyStatus } from './enums/copy-status.enum';
+import { CreateMultipleCopiesDto } from './dto/create-multiple-copies.dto';
 
 @Controller('book-copies')
 @UseGuards(JwtAuthenticationGuard)
@@ -47,11 +48,8 @@ export class BookCopiesController {
   @Post('multiple')
   @UseGuards(RolesGuard)
   @Roles(Role.STAFF)
-  createMultiple(
-    @Body('book_id', ParseIntPipe) bookId: number,
-    @Body('quantity', ParseIntPipe) quantity: number,
-  ) {
-    return this.bookCopiesService.createMultiple(bookId, quantity);
+  createMultiple(@Body() dto: CreateMultipleCopiesDto) {
+    return this.bookCopiesService.createMultipleCopies(dto);
   }
 
   @Patch(':id')
@@ -93,10 +91,10 @@ export class BookCopiesController {
 
   // Get book copies - accessible to all authenticated users
   @Get()
-  findAll() {
+  findAll(@Query() paginationDto: PaginationDto) {
     return this.bookCopiesService.findAll(
-      PaginationDto.page || 1,
-      PaginationDto.limit || 10,
+      paginationDto.page,
+      paginationDto.limit,
     );
   }
 
@@ -112,16 +110,16 @@ export class BookCopiesController {
   ) {
     return this.bookCopiesService.search(
       searchTerm,
-      paginationDto.page || 1,
-      paginationDto.limit || 10,
+      paginationDto.page,
+      paginationDto.limit,
     );
   }
 
   @Get('available')
   findAvailable(@Query() paginationDto: PaginationDto) {
     return this.bookCopiesService.findAvailable(
-      paginationDto.page || 1,
-      paginationDto.limit || 10,
+      paginationDto.page,
+      paginationDto.limit,
     );
   }
 
@@ -137,8 +135,8 @@ export class BookCopiesController {
   ) {
     return this.bookCopiesService.findByBook(
       bookId,
-      paginationDto.page || 1,
-      paginationDto.limit || 10,
+      paginationDto.page,
+      paginationDto.limit,
     );
   }
 

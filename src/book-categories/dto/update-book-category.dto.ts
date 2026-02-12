@@ -10,7 +10,7 @@ export class UpdateBookCategoryDto {
   @IsString()
   @IsOptional()
   @MaxLength(100)
-  categoryname?: string;
+  categoryName?: string;
 
   @ApiProperty({
     description: 'Category description',
@@ -27,7 +27,6 @@ export class UpdateBookCategoryDto {
     example: 'preset',
     required: false,
   })
-  @IsString()
   @IsOptional()
   @IsIn(['preset', 'custom'])
   iconType?: 'preset' | 'custom';
@@ -41,4 +40,3 @@ export class UpdateBookCategoryDto {
   @IsOptional()
   iconValue?: string;
 }
-export default UpdateBookCategoryDto;

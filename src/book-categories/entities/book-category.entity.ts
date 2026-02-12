@@ -13,27 +13,26 @@ export class BookCategory {
   @PrimaryGeneratedColumn()
   public category_id: number;
 
-  @Column({ type: 'varchar', length: 100, nullable: false })
-  public categoryname: string;
+  @Column({
+    type: 'varchar',
+    length: 100,
+    nullable: false,
+    default: 'Uncategorized',
+  })
+  categoryName: string;
 
   @Column({ type: 'text', nullable: true })
   public description: string;
 
   @Column({
-    type: 'varchar',
-    length: 20,
-    nullable: true,
+    type: 'enum',
+    enum: ['preset', 'custom'],
     default: 'preset',
   })
-  public iconType: 'preset' | 'custom';
+  iconType: 'preset' | 'custom';
 
-  @Column({
-    type: 'varchar',
-    length: 255,
-    nullable: true,
-    default: 'book',
-  })
-  public iconValue: string;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  iconValue?: string;
 
   @OneToMany(() => Book, (book) => book.category)
   public books: Book[];

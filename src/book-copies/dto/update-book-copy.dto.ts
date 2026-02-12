@@ -1,29 +1,24 @@
 import {
+  IsDate,
   IsEnum,
   IsNumber,
   IsOptional,
   IsString,
   MaxLength,
-  Min,
 } from 'class-validator';
-import { CopyStatus } from './create-book-copy.dto';
+import { CopyStatus } from '../enums/copy-status.enum';
 import { Type } from 'class-transformer';
 
 export class UpdateBookCopyDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  barcode?: string;
-
   @IsOptional()
   @IsNumber()
   @Type(() => Number)
   book_id?: number;
 
-  @IsOptional()
-  @IsNumber()
-  @Type(() => Number)
-  location_id?: number;
+  // @IsOptional()
+  // @IsNumber()
+  // @Type(() => Number)
+  // location_id?: number;
 
   @IsOptional()
   @IsString()
@@ -31,14 +26,17 @@ export class UpdateBookCopyDto {
   call_number?: string;
 
   @IsOptional()
-  @IsNumber()
-  @Type(() => Number)
-  @Min(0)
-  stock?: number;
-
-  @IsOptional()
   @IsEnum(CopyStatus)
   status?: CopyStatus;
+
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  acquisition_date?: Date;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export default UpdateBookCopyDto;

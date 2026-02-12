@@ -119,7 +119,7 @@ export class AuthenticationService {
 
     return {
       token,
-      cookie: `Authentication=${token}; HttpOnly; Path=/; SameSite=Lax`,
+      cookie: `Authentication=${token}; HttpOnly; Path=/; Max-Age=${expiresIn}; SameSite=Lax`,
     };
   }
 
@@ -135,7 +135,7 @@ export class AuthenticationService {
       expiresIn: `${expiresIn}s`,
     });
 
-    const cookie = `Refresh=${token}; HttpOnly; Path=/; SameSite=Lax`;
+    const cookie = `Refresh=${token}; HttpOnly; Path=/; Max-Age=${expiresIn}; SameSite=Lax`;
     return {
       cookie,
       token,

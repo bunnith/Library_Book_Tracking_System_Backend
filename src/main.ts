@@ -4,9 +4,11 @@ import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { join } from 'path';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
   });
 
@@ -33,6 +35,10 @@ async function bootstrap() {
     ],
   });
 
+  app.useStaticAssets(join(__dirname, '..', 'uploads'), {
+    prefix: '/uploads/',
+  });
+
   const swaggerConfig = new DocumentBuilder()
     .setTitle('API with NestJS')
     .setDescription('API developed throughout the API with NestJS course')
@@ -48,5 +54,6 @@ async function bootstrap() {
 
   console.log(` Server running on: http://localhost:${port}`);
   console.log(` CORS enabled for: http://localhost:5173`);
+  console.log(` API Docs: http://localhost:${port}/api`);
 }
 bootstrap();

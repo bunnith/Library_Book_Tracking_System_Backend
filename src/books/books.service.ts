@@ -49,7 +49,7 @@ export class BooksService {
 
     const newBook = this.booksRepository.create({
       ...createBookDto,
-      status: createBookDto.status === BookStatus.INACTIVE ? false : true,
+      status: createBookDto.status ?? BookStatus.ACTIVE,
     });
     const savedBook = await this.booksRepository.save(newBook);
 
@@ -113,7 +113,9 @@ export class BooksService {
     //   }
     // }
 
-    await this.booksRepository.update(id, updateBookDto);
+    await this.booksRepository.update(id, {
+      ...updateBookDto,
+    });
 
     const updatedBook = await this.booksRepository.findOne({
       where: { id },
@@ -208,7 +210,7 @@ export class BooksService {
 
     return {
       message: 'Books retrieved successfully',
-      category: category.categoryname,
+      category: category.categoryName,
       count: books.length,
       data: books,
     };
@@ -268,7 +270,7 @@ export class BooksService {
     const books = await this.booksRepository
       .createQueryBuilder('book')
       .leftJoinAndSelect('book.category', 'category')
-      .where('book.status = :status', { status: true })
+      .where('book.status = :status', { status: BookStatus.ACTIVE })
       // .andWhere('book.stock > :stock', { stock: 0 })
       .orderBy('book.title', 'ASC')
       .getMany();
@@ -284,7 +286,7 @@ export class BooksService {
   async getStats() {
     const totalBooks = await this.booksRepository.count();
     const availableBooks = await this.booksRepository.count({
-      where: { status: true },
+      where: { status: BookStatus.ACTIVE },
     });
     // const outOfStock = await this.booksRepository.count({
     //   where: { stock: 0 },

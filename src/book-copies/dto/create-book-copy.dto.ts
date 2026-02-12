@@ -1,37 +1,25 @@
 import { Type } from 'class-transformer';
 import {
+  IsDate,
   IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   MaxLength,
-  Min,
 } from 'class-validator';
-
-export enum CopyStatus {
-  AVAILABLE = 'available',
-  BORROWED = 'borrowed',
-  MAINTENANCE = 'maintenance',
-  LOST = 'lost',
-  DAMAGED = 'damaged',
-}
+import { CopyStatus } from '../enums/copy-status.enum';
 
 export class CreateBookCopyDto {
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
-  barcode: string;
-
   @IsNumber()
   @IsNotEmpty()
   @Type(() => Number)
   book_id: number;
 
-  @IsNumber()
-  @IsOptional()
-  @Type(() => Number)
-  location_id?: number;
+  // @IsNumber()
+  // @IsOptional()
+  // @Type(() => Number)
+  // location_id?: number;
 
   @IsOptional()
   @IsString()
@@ -39,12 +27,15 @@ export class CreateBookCopyDto {
   call_number?: string;
 
   @IsOptional()
-  @IsNumber()
-  @Type(() => Number)
-  @Min(0)
-  stock?: number;
-
-  @IsOptional()
   @IsEnum(CopyStatus)
   status?: CopyStatus;
+
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  acquisition_date?: Date;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }

@@ -47,8 +47,29 @@ export class AuthenticationController {
   ) {}
 
   @Post('register')
-  async register(@Body() registrationData: RegisterDto) {
+  async register(
+    @Body() registrationData: RegisterDto,
+    @Res({ passthrough: true }) res: express.Response,
+  ) {
     const user = await this.authenticationService.register(registrationData);
+    // Generate access and refresh tokens
+    const accessTokenData =
+      this.authenticationService.getCookieWithJwtAccessToken(user.id, false);
+    const refreshTokenData =
+      this.authenticationService.getCookieWithJwtRefreshToken(user.id, false);
+
+    // Save refresh token to database
+    await this.usersService.setCurrentRefreshToken(
+      refreshTokenData.token,
+      user.id,
+    );
+
+    // Set cookies
+    res.setHeader('Set-Cookie', [
+      accessTokenData.cookie,
+      refreshTokenData.cookie,
+    ]);
+
     return {
       message:
         'Registration successful. Please check your email to verify your account.',
@@ -56,7 +77,12 @@ export class AuthenticationController {
         id: user.id,
         email: user.email,
         name: user.name,
+        phoneNumber: user.phoneNumber,
+        role: user.role,
+        isEmailConfirmed: user.isEmailConfirmed,
       },
+      accessToken: accessTokenData.token,
+      refreshToken: refreshTokenData.token,
     };
   }
 

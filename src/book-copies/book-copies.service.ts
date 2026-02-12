@@ -6,12 +6,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, ILike } from 'typeorm';
-import BookCopy from './entities/book-copy.entity';
+import { BookCopy } from './entities/book-copy.entity';
 import Book from 'src/books/entities/book.entity';
-import { date } from '@hapi/joi';
 import { CreateBookCopyDto } from './dto/create-book-copy.dto';
 import UpdateBookCopyDto from './dto/update-book-copy.dto';
 import { CopyStatus } from './enums/copy-status.enum';
+import { CreateMultipleCopiesDto } from './dto/create-multiple-copies.dto';
 
 @Injectable()
 export class BookCopiesService {
@@ -45,66 +45,69 @@ export class BookCopiesService {
   }
 
   //Create Book Copy
-  async create(createBookCopyDto: CreateBookCopyDto) {
+  async create(dto: CreateBookCopyDto) {
     //Check if the book exists
     const book = await this.booksRepository.findOne({
-      where: { id: createBookCopyDto.book_id },
+      where: { id: dto.book_id },
     });
 
     if (!book) {
-      throw new NotFoundException(
-        `Book with ID ${createBookCopyDto.book_id} not found.`,
-      );
+      throw new NotFoundException(`Book with ID ${dto.book_id} not found`);
     }
 
     // Create new BookCopy
-    const newCopy = this.bookCopiesRepository.create({
-      ...createBookCopyDto,
-      book,
+    return this.dataSource.transaction(async (manager) => {
+      const barcode = await this.generateBarcode(manager);
+
+      const copy = manager.create(BookCopy, {
+        barcode,
+        book,
+        book_id: dto.book_id,
+        // location_id: dto.location_id,
+        call_number: dto.call_number ?? null,
+        status: dto.status ?? CopyStatus.AVAILABLE,
+        acquisition_date: dto.acquisition_date ?? null,
+        notes: dto.notes ?? null,
+      });
+
+      const saved = await manager.save(copy);
+
+      return {
+        message: 'Book copy created successfully',
+        data: saved,
+      };
     });
-
-    // Save
-    let savedCopy;
-    try {
-      savedCopy = await this.bookCopiesRepository.save(newCopy);
-    } catch (error: any) {
-      // Handle duplicate barcode error
-      if (error.code === '23505') {
-        throw new ConflictException(
-          `Book copy with barcode ${createBookCopyDto.barcode} already exists.`,
-        );
-      }
-      throw error;
-    }
-
-    //Return saved copy
-    return {
-      message: 'Book copy created successfully',
-      data: savedCopy,
-    };
   }
 
   // Create multiple copies for a book
-  async createMultiple(bookId: number, quantity: number) {
-    if (quantity < 1 || quantity > 100) {
+  async createMultipleCopies(dto: CreateMultipleCopiesDto) {
+    // Validate quantity first
+    if (!dto.quantity || dto.quantity < 1 || dto.quantity > 100) {
       throw new BadRequestException('Quantity must be between 1 and 100');
     }
 
-    const book = await this.booksRepository.findOne({ where: { id: bookId } });
+    const book = await this.booksRepository.findOne({
+      where: { id: dto.book_id },
+    });
+
     if (!book) {
-      throw new NotFoundException(`Book with ID ${bookId} not found.`);
+      throw new NotFoundException(`Book with ID ${dto.book_id} not found.`);
     }
 
     return this.dataSource.transaction(async (manager) => {
       const createdCopies: BookCopy[] = [];
 
-      for (let i = 0; i < quantity; i++) {
+      for (let i = 0; i < dto.quantity; i++) {
         const barcode = await this.generateBarcode(manager);
 
-        const copy = manager.create(BookCopy, {
+        const copy = manager.getRepository(BookCopy).create({
           barcode,
           book,
-          status: 'available',
+          book_id: dto.book_id,
+          call_number: dto.call_number ?? null,
+          status: dto.status ?? CopyStatus.AVAILABLE,
+          acquisition_date: dto.acquisition_date ?? null,
+          notes: dto.notes ?? null,
         });
 
         const savedCopy = await manager.save(copy);
@@ -112,7 +115,7 @@ export class BookCopiesService {
       }
 
       return {
-        message: `${quantity} book copies created successfully`,
+        message: `${dto.quantity} book copies created successfully`,
         count: createdCopies.length,
         data: createdCopies,
       };
@@ -121,7 +124,6 @@ export class BookCopiesService {
 
   // get all book copies
   async findAll(page = 1, limit = 10) {
-    // Safety guards
     page = Math.max(1, page);
     limit = Math.min(Math.max(limit, 1), 100);
 
@@ -190,7 +192,11 @@ export class BookCopiesService {
     limit = Math.min(Math.max(limit, 1), 100);
 
     const [copies, total] = await this.bookCopiesRepository.findAndCount({
-      where: { book_id: bookId },
+      where: {
+        book: {
+          id: bookId,
+        },
+      },
       relations: ['book'],
       order: { barcode: 'ASC' },
       skip: (page - 1) * limit,
@@ -216,7 +222,7 @@ export class BookCopiesService {
   // find available copies
   async findAvailable(page = 1, limit = 10) {
     const [copies, total] = await this.bookCopiesRepository.findAndCount({
-      where: { status: 'available' },
+      where: { status: CopyStatus.AVAILABLE },
       relations: ['book', 'book.category'],
       order: { barcode: 'ASC' },
       skip: (page - 1) * limit,
@@ -237,9 +243,12 @@ export class BookCopiesService {
 
   //search book copies
   async search(searchTerm: string, page = 1, limit = 10) {
+    page = Math.max(1, page);
+    limit = Math.min(Math.max(limit, 1), 100);
     const [copies, total] = await this.bookCopiesRepository.findAndCount({
       where: [
         { barcode: ILike(`%${searchTerm}%`) },
+        { call_number: ILike(`%${searchTerm}%`) },
         { book: { title: ILike(`%${searchTerm}%`) } },
         { book: { author: ILike(`%${searchTerm}%`) } },
       ],
@@ -271,7 +280,7 @@ export class BookCopiesService {
       throw new NotFoundException(`Book copy with ID ${id} not found`);
     }
 
-    if (dto.book_id && dto.book_id !== copy.book_id) {
+    if (dto.book_id && dto.book_id !== copy.book?.id) {
       const book = await this.booksRepository.findOne({
         where: { id: dto.book_id },
       });
@@ -349,11 +358,7 @@ export class BookCopiesService {
       throw new NotFoundException(`Book copy with ID ${id} not found`);
     }
 
-    try {
-      await this.bookCopiesRepository.update(id, { status });
-    } catch (error: any) {
-      throw new BadRequestException('Invalid status value');
-    }
+    await this.bookCopiesRepository.update(id, { status });
 
     const updatedCopy = await this.bookCopiesRepository.findOne({
       where: { id },
@@ -365,6 +370,7 @@ export class BookCopiesService {
       data: updatedCopy,
     };
   }
+
   // delete copy
   async remove(id: number) {
     const copy = await this.bookCopiesRepository.findOne({

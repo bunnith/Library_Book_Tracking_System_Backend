@@ -15,14 +15,15 @@ import {
   ClassSerializerInterceptor,
 } from '@nestjs/common';
 import { BookCategoriesService } from './book-categories.service';
-import CreateBookCategoryDto from './dto/create-book-category.dto';
-import UpdateBookCategoryDto from './dto/update-book-category.dto';
+import { CreateBookCategoryDto } from './dto/create-book-category.dto';
+import { UpdateBookCategoryDto } from './dto/update-book-category.dto';
 import JwtAuthenticationGuard from '../authentication/jwt-auth/jwt-authentication.guard';
 import { RolesGuard } from '../authentication/guards/roles.guard';
 import { Roles } from '../authentication/decorators/roles.decorator';
 import { Role } from '../authentication/enums/role.enum';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadedFile } from '@nestjs/common';
+import { PaginationDto } from '../common/dto/pagination.dto';
 import { ApiConsumes, ApiBody } from '@nestjs/swagger';
 import {
   ApiTags,
@@ -106,21 +107,18 @@ export class BookCategoriesController {
   @Get()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get all book categories' })
-  @ApiQuery({
-    name: 'simple',
-    required: false,
-    type: 'boolean',
-    description: 'Get categories without book relations (faster)',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Categories retrieved successfully',
-  })
-  findAll(@Query('simple') simple?: string) {
+  @ApiQuery({ name: 'simple', required: false, type: 'boolean' })
+  @ApiQuery({ name: 'page', required: false, type: 'number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: 'number', example: 10 })
+  findAll(
+    @Query() pagination: PaginationDto,
+    @Query('simple') simple?: string,
+  ) {
     if (simple === 'true') {
-      return this.bookCategoriesService.findAllSimple();
+      return this.bookCategoriesService.findAllSimple(pagination);
     }
-    return this.bookCategoriesService.findAll();
+
+    return this.bookCategoriesService.findAll(pagination);
   }
 
   @Get('stats')
@@ -138,15 +136,12 @@ export class BookCategoriesController {
   @Get('search')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Search categories by name or description' })
-  @ApiQuery({
-    name: 'q',
-    required: true,
-    type: 'string',
-    description: 'Search term',
-  })
+  @ApiQuery({ name: 'q', required: true, type: 'string' })
+  @ApiQuery({ name: 'page', required: false, type: 'number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: 'number', example: 10 })
   @ApiResponse({ status: 200, description: 'Search completed successfully' })
-  search(@Query('q') searchTerm: string) {
-    return this.bookCategoriesService.search(searchTerm);
+  search(@Query('q') searchTerm: string, @Query() pagination: PaginationDto) {
+    return this.bookCategoriesService.search(searchTerm, pagination);
   }
 
   @Get(':id')
